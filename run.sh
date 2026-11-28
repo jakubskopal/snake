@@ -13,6 +13,9 @@
 # ---------------------------------------------------------------------------
 set -euo pipefail
 
+unset GTK_PATH
+export GDK_BACKEND=x11
+
 cd "$(dirname "$0")"
 IMG=build/snake.img
 
