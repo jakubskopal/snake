@@ -11,16 +11,16 @@
 ; VGA palette decides what the numbers look like.  Of it, 0 is black and 15 is
 ; white; 16-31 are a grey ramp and the rest are colour ramps.
 ;
-; Nothing draws yet - this only establishes the mode.  Drawing routines belong
-; here, writing to ES:DI with ES = VGA_SEG and the offset y*VGA_WIDTH + x.
+; This file only establishes the mode; the board renderer lives in
+; drawing.inc and writes to ES:DI with ES = VGA_SEG, offset y*VGA_WIDTH + x.
 ; ---------------------------------------------------------------------------
 
 VGA_SEG    equ 0xa000               ; framebuffer at 0xA0000
-VGA_WIDTH  equ 320
-VGA_HEIGHT equ 200
+VGA_WIDTH  equ 320                  ; pixels (= bytes) per line
+VGA_HEIGHT equ 200                  ; lines
 
-VGA_BLACK  equ 0
-VGA_WHITE  equ 15
+VGA_BLACK  equ 0                    ; palette index: black
+VGA_WHITE  equ 15                   ; palette index: white
 
 ; ---------------------------------------------------------------------------
 ; vga_init - switch to mode 13h.  Setting the mode also blanks the screen, so
@@ -31,8 +31,8 @@ VGA_WHITE  equ 15
 ; underneath a game.  Stage 2 talks to the serial port instead.
 ; ---------------------------------------------------------------------------
 vga_init:
-    push ax
+    push ax                         ; preserve AX
     mov ax, 0x0013                  ; AH=00 set video mode, AL=13h
-    int 0x10
-    pop ax
-    ret
+    int 0x10                        ; BIOS video service
+    pop ax                          ; restore AX
+    ret                             ; done

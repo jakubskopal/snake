@@ -29,17 +29,17 @@ COM1_9600_8N1 equ 0xe3
 ; serial_init - COM1 at 9600 baud, 8N1.
 ; ---------------------------------------------------------------------------
 serial_init:
-    push ax
-    push dx
+    push ax                         ; preserve AX
+    push dx                         ; preserve DX
 
     mov ah, 0x00                    ; initialise port
-    mov al, COM1_9600_8N1
-    mov dx, COM1
-    int 0x14
+    mov al, COM1_9600_8N1           ; line parameters
+    mov dx, COM1                    ; port number
+    int 0x14                        ; BIOS serial service
 
-    pop dx
-    pop ax
-    ret
+    pop dx                          ; restore DX
+    pop ax                          ; restore AX
+    ret                             ; done
 
 ; ---------------------------------------------------------------------------
 ; serial_putc - send the byte in AL.
@@ -49,31 +49,31 @@ serial_init:
 ; console to complain to - so the status is discarded along with AX.
 ; ---------------------------------------------------------------------------
 serial_putc:
-    push ax
-    push dx
+    push ax                         ; preserve AX (BIOS returns status in AH)
+    push dx                         ; preserve DX
 
     mov ah, 0x01                    ; transmit the character in AL
-    mov dx, COM1
-    int 0x14
+    mov dx, COM1                    ; port number
+    int 0x14                        ; BIOS serial service
 
-    pop dx
-    pop ax
-    ret
+    pop dx                          ; restore DX
+    pop ax                          ; restore AX, discarding the status
+    ret                             ; done
 
 ; ---------------------------------------------------------------------------
 ; serial_puts - send the NUL-terminated string at SI to COM1.
 ; ---------------------------------------------------------------------------
 serial_puts:
-    push si
-    push ax
+    push si                         ; preserve SI
+    push ax                         ; preserve AX
 .next:
-    mov al, [si]
-    test al, al
-    jz   .done
-    call serial_putc
-    inc  si
-    jmp  .next
+    mov al, [si]                    ; AL = next character
+    test al, al                     ; NUL terminator?
+    jz   .done                      ; yes - finished
+    call serial_putc                ; send it
+    inc  si                         ; advance to the next character
+    jmp  .next                      ; loop
 .done:
-    pop ax
-    pop si
-    ret
+    pop ax                          ; restore AX
+    pop si                          ; restore SI
+    ret                             ; done
