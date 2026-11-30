@@ -38,18 +38,82 @@ start:
     jmp  MAIN_SEG:MAIN_OFF          ; far jump into stage 2, also sets CS = 0
 
 ; ---------------------------------------------------------------------------
-; load_main - read stage 2 via INT 13h AH=42h (extended LBA read).
+; load_main - read stage 2 to 0000:7E00.
 ;
-; The extended read takes a Disk Address Packet instead of cylinder/head/
-; sector numbers, which spares us the LBA->CHS arithmetic entirely.
+; First try INT 13h AH=42h (extended LBA read): it takes a Disk Address
+; Packet instead of cylinder/head/sector numbers and reads everything in one
+; call.  Not every BIOS offers it for floppies - SeaBIOS in v86 does not - so
+; if it fails we fall back to the classic AH=02h CHS read, one sector at a
+; time, with the geometry the BIOS reports through AH=08h.
 ; In: nothing.  Out: returns on success, prints "DISK ERR" and hangs on error.
+; Clobbers AX, BX, CX, DX, SI, DI, BP.
 ; ---------------------------------------------------------------------------
 load_main:
     mov si, dap                     ; DS:SI -> Disk Address Packet
     mov ah, 0x42                    ; function: extended read sectors
     mov dl, [boot_drive]            ; drive to read from
     int 0x13                        ; BIOS disk service
-    jc  .error                      ; CF set = read failed
+    jc  .chs                        ; CF set = no LBA support, use CHS
+    ret                             ; success - back to start
+
+.chs:
+    ; ----- geometry -------------------------------------------------------
+    mov ah, 0x08                    ; function: get drive parameters
+    mov dl, [boot_drive]            ; drive to ask about
+    int 0x13                        ; CL[5:0] = sectors/track, DH = max head
+    jc  .error                      ; no geometry, no way to read
+    and cx, 0x3f                    ; keep only the sectors-per-track bits
+    mov [sectors_per_track], cx     ; remember it for the division below
+    movzx dx, dh                    ; DX = highest head number
+    inc dx                          ; DX = number of heads
+    mov [heads], dx                 ; remember it too
+
+    ; AH=08h points ES:DI at the floppy parameter table, so ES is reloaded
+    ; here.  Each sector goes to ES:0000, and ES moves on by 0x20 paragraphs
+    ; (512 bytes) per sector, so no offset ever wraps.
+    mov ax, MAIN_OFF >> 4           ; 0x07E0 - the segment of 0x7E00
+    mov es, ax                      ; ES = destination of the next sector
+    mov si, MAIN_LBA                ; SI = LBA of the next sector
+    mov di, MAIN_SECTORS            ; DI = sectors still to read
+
+.next_sector:
+    ; LBA -> CHS: sector = LBA % spt + 1, head = (LBA / spt) % heads,
+    ;             cylinder = (LBA / spt) / heads
+    mov ax, si                      ; AX = LBA
+    xor dx, dx                      ; DX:AX = LBA for the division
+    div word [sectors_per_track]    ; AX = LBA / spt, DX = LBA % spt
+    mov cl, dl                      ; CL = sector index from 0
+    inc cl                          ; CHS sectors count from 1
+    xor dx, dx                      ; DX:AX = LBA / spt
+    div word [heads]                ; AX = cylinder, DX = head
+    mov ch, al                      ; CH = cylinder bits 7..0
+    shl ah, 6                       ; cylinder bits 9..8 to the top
+    or  cl, ah                      ; ... of CL, above the sector number
+    mov dh, dl                      ; DH = head
+    mov dl, [boot_drive]            ; DL = drive
+    xor bx, bx                      ; ES:BX = destination
+
+    mov bp, 3                       ; floppies may need a retry or two
+.retry:
+    mov ax, 0x0201                  ; AH=02h read sectors, AL = 1 sector
+    int 0x13                        ; BIOS disk service
+    jnc .sector_done                ; read it
+    xor ah, ah                      ; AH=00h reset the drive, DL unchanged
+    int 0x13                        ; recalibrate before trying again
+    dec bp                          ; one attempt fewer left
+    jnz .retry                      ; try the same sector again
+    jmp .error                      ; out of attempts
+
+.sector_done:
+    mov ax, es                      ; advance the destination ...
+    add ax, 0x20                    ; ... by 512 bytes
+    mov es, ax                      ; ES = where the next sector goes
+    inc si                          ; next LBA
+    dec di                          ; one sector fewer to go
+    jnz .next_sector                ; until stage 2 is all in
+
+    xor ax, ax                      ; stage 2 expects ES = 0, like DS
+    mov es, ax                      ; restore it
     ret                             ; success - back to start
 
 .error:
@@ -82,6 +146,8 @@ print_string:
 ; ---------------------------------------------------------------------------
 
 boot_drive     db 0                 ; BIOS drive number saved from DL
+sectors_per_track dw 0              ; CHS fallback: from INT 13h AH=08h
+heads          dw 0                 ; CHS fallback: from INT 13h AH=08h
 msg_disk_error db "DISK ERR", 0     ; shown if stage 2 cannot be read
 
 ; Disk Address Packet for INT 13h AH=42h.

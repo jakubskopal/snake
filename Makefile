@@ -6,6 +6,8 @@
 #   make run      boot it in QEMU (window if there is a display, else curses)
 #   make test     boot it headless and check the greeting arrives on serial
 #   make debug    boot it stopped, waiting for GDB on :1234
+#   make web      build build/web/, a browser version running on v86
+#   make serve    serve build/web/ on http://localhost:8086
 #   make clean    remove build/
 # ---------------------------------------------------------------------------
 
@@ -26,7 +28,7 @@ ifeq ($(shell command -v $(NASM) 2>/dev/null),)
 $(error $(NASM) not found - install it with: sudo apt install nasm)
 endif
 
-.PHONY: all run run-gtk run-curses test debug clean
+.PHONY: all run run-gtk run-curses test debug web serve clean
 all: $(IMG)
 
 $(BUILD):
@@ -76,6 +78,26 @@ test: $(IMG)
 
 debug: $(IMG)
 	./run.sh --debug
+
+# The browser version: the same floppy image, booted by v86 (an x86 emulator
+# compiled to WebAssembly).  v86 itself comes from a CDN, so build/web/ is
+# just the page and the image.  It has to be served over HTTP - browsers do
+# not let a file:// page fetch the image.
+WEB := $(BUILD)/web
+
+web: $(WEB)/index.html $(WEB)/snake.img
+
+$(WEB)/index.html: web/index.html | $(BUILD)
+	@mkdir -p $(WEB)
+	cp $< $@
+
+$(WEB)/snake.img: $(IMG)
+	@mkdir -p $(WEB)
+	cp $< $@
+
+serve: web
+	@echo "open http://localhost:8086/"
+	python3 -m http.server 8086 --bind 127.0.0.1 --directory $(WEB)
 
 clean:
 	rm -rf $(BUILD)

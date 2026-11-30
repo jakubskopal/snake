@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Snake in v86</title>
+<!--
+  The same build/snake.img that QEMU boots, run in the browser by v86 - an x86
+  emulator compiled to WebAssembly.  The floppy image is served next to this
+  page (see `make web`); v86 and the BIOS come from jsDelivr, pinned to one
+  release so the wasm and the BIOS always match.
+-->
+<script src="https://cdn.jsdelivr.net/npm/v86@0.5.494/build/libv86.js"></script>
+<style>
+  :root { --bg: #111; --fg: #ddd; --dim: #888; --btn: #2a2a2a; --btn-hi: #3a3a3a; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 16px; background: var(--bg); color: var(--fg);
+    font: 15px/1.4 system-ui, sans-serif;
+    display: flex; flex-direction: column; align-items: center; gap: 12px;
+  }
+  h1 { font-size: 18px; margin: 0; font-weight: 600; }
+  #screen_container {
+    width: 640px; max-width: 100%; aspect-ratio: 8 / 5;
+    background: #000; position: relative; overflow: hidden;
+  }
+  /* v86 draws mode 13h at 320x200; scale it up crisply to fill the box. */
+  #screen_container canvas {
+    width: 100% !important; height: 100% !important;
+    image-rendering: pixelated;
+  }
+  #screen_container > div { position: absolute; inset: 0; }
+  #status { color: var(--dim); font-size: 13px; min-height: 1.4em; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+  button {
+    background: var(--btn); color: var(--fg); border: 1px solid #444;
+    border-radius: 6px; padding: 8px 14px; font: inherit; cursor: pointer;
+    touch-action: manipulation;
+  }
+  button:hover { background: var(--btn-hi); }
+  #pad { display: grid; grid-template-columns: repeat(3, 52px); gap: 6px; }
+  #pad button { padding: 12px 0; }
+  .help { color: var(--dim); font-size: 13px; text-align: center; max-width: 640px; }
+  kbd { background: var(--btn); border: 1px solid #444; border-radius: 4px; padding: 0 5px; }
+</style>
+</head>
+<body>
+<h1>Snake — bare-metal x86 in the browser</h1>
+
+<!-- The structure v86's ScreenAdapter expects: a text layer and a canvas. -->
+<div id="screen_container">
+  <div style="white-space: pre; font: 14px monospace; line-height: 14px"></div>
+  <canvas style="display: none"></canvas>
+</div>
+
+<div id="status">Loading emulator…</div>
+
+<div id="pad" aria-label="Direction buttons">
+  <span></span><button data-key="w" aria-label="Up">▲</button><span></span>
+  <button data-key="a" aria-label="Left">◀</button>
+  <button data-key="s" aria-label="Down">▼</button>
+  <button data-key="d" aria-label="Right">▶</button>
+</div>
+
+<div class="row">
+  <button id="restart">Restart</button>
+</div>
+
+<p class="help">
+  Click the screen, then steer with <kbd>w</kbd> <kbd>a</kbd> <kbd>s</kbd> <kbd>d</kbd>
+  (lowercase). Apples add 1 segment, cakes add 4, the edges wrap. Hitting
+  yourself halts the machine — press <b>Restart</b> to reboot it.
+</p>
+
+<script>
+"use strict";
+
+const V86_BIOS = "https://cdn.jsdelivr.net/gh/copy/v86@3d290f2/bios/";
+const status = document.getElementById("status");
+
+const emulator = window.emulator = new V86({
+  wasm_path: "https://cdn.jsdelivr.net/npm/v86@0.5.494/build/v86.wasm",
+  memory_size: 16 * 1024 * 1024,
+  vga_memory_size: 2 * 1024 * 1024,
+  screen_container: document.getElementById("screen_container"),
+  bios: { url: V86_BIOS + "seabios.bin" },
+  vga_bios: { url: V86_BIOS + "vgabios.bin" },
+  fda: { url: "snake.img" },
+  autostart: true,
+});
+
+// COM1 carries the program's greeting; show it as a sign the guest booted.
+let serial = "";
+emulator.add_listener("serial0-output-byte", (byte) => {
+  const ch = String.fromCharCode(byte);
+  if (ch === "\n") {
+    status.textContent = "COM1: " + serial.trim();
+    serial = "";
+  } else {
+    serial += ch;
+  }
+});
+emulator.add_listener("emulator-ready", () => {
+  status.textContent = "Booting…";
+});
+
+// On-screen pad for touch devices: send the same ASCII keys the game reads.
+for (const b of document.querySelectorAll("#pad button")) {
+  b.addEventListener("click", () => emulator.keyboard_send_text(b.dataset.key));
+}
+
+document.getElementById("restart").addEventListener("click", () => {
+  status.textContent = "Rebooting…";
+  emulator.restart();
+});
+</script>
+</body>
+</html>

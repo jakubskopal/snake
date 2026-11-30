@@ -63,7 +63,30 @@ QEMU monitor, then type `quit`.
 | `make run-curses` | boot with the text screen in this terminal |
 | `make test` | boot headless, grep COM1 for the greeting |
 | `make debug` | boot halted, GDB stub on `:1234` |
+| `make web` | build `build/web/`, the browser version |
+| `make serve` | build it and serve it on http://localhost:8086 |
 | `make clean` | delete `build/` |
+
+## In the browser
+
+Play it online: **https://jakubskopal.github.io/snake/** — rebuilt and
+published by [`.github/workflows/pages.yml`](.github/workflows/pages.yml) on
+every push to `master`. Locally:
+
+```sh
+make serve    # then open http://localhost:8086
+```
+
+[`web/index.html`](web/index.html) boots the very same `snake.img` in
+[v86](https://github.com/copy/v86), an x86 emulator compiled to WebAssembly.
+v86 (0.5.494) and its SeaBIOS/VGA BIOS come from jsDelivr, pinned to the
+same release, so `build/web/` holds only the page and the image; any static
+host can serve it. It must be served over HTTP: a `file://` page cannot fetch
+the image.
+
+The page adds on-screen direction buttons for touch screens and a
+**Restart** button, since game over halts the machine. The status line under
+the screen shows what the guest writes to COM1.
 
 ## Layout
 
@@ -75,7 +98,8 @@ src/lib/serial.inc  COM1 output via BIOS INT 14h
 src/lib/drawing.inc board matrix and 8×8 sprite renderer
 src/lib/snake.inc   game logic: movement, turning, apple/cake spawning
 src/lib/kb.inc      keyboard (INT 16h), tick pacing (INT 1Ah), RNG
-Makefile            build, run, test
+web/index.html      browser version, booted by v86
+Makefile            build, run, test, web
 run.sh              every QEMU flag lives here
 ```
 
@@ -84,7 +108,10 @@ run.sh              every QEMU flag lives here
 1. The BIOS reads sector 0 of the image to `0x7C00` and jumps to it, having
    checked for the `0xAA55` signature in its last two bytes.
 2. `boot.asm` sets up a stack, then uses **INT 13h AH=42h** (extended LBA read)
-   to load stage 2 from sector 1 onward to `0x7E00`, and jumps there.
+   to load stage 2 from sector 1 onward to `0x7E00`, and jumps there. Not
+   every BIOS supports AH=42h on a floppy (v86's SeaBIOS does not), so if it
+   fails the boot sector falls back to **AH=02h** CHS reads, one sector at a
+   time, using the geometry from AH=08h.
 3. `main.asm` initialises COM1, switches to mode 13h, prints `Hello, World!` to
    the serial port, seeds the RNG from the BIOS clock and enters the game
    loop (below). On game over it halts with `cli` + `hlt` in a loop.
