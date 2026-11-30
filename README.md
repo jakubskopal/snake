@@ -9,7 +9,25 @@ sets the video mode, INT 13h reads the disk and INT 14h drives the serial port,
 instead of us programming the hardware by hand.
 
 The screen is **VGA mode 13h**: 320×200, 256 colours, one byte per pixel at
-`0xA0000`. Stage 2 switches to it and lights the top-left pixel white.
+`0xA0000`. Stage 2 switches to it and runs a game of snake on a 20×20 board.
+
+The code uses 32-bit registers (`EAX`, `ECX`, …) through operand-size
+prefixes, so it needs a 386 or later — any QEMU CPU qualifies.
+
+## Playing
+
+| Key | Action |
+|---|---|
+| `w` / `a` / `s` / `d` | turn up / left / down / right |
+
+- The snake starts in the top-left corner heading right and grows to 11
+  segments over its first moves.
+- An **apple** adds 1 segment; a **cake** (rarer, ~1.2 % chance per tick to
+  appear) adds 4.
+- The board edges wrap around. Reversing straight into yourself is ignored.
+- Running into your own body is game over: the machine halts with the last
+  frame on screen. Close QEMU to quit.
+- The game ticks every 4 BIOS timer ticks (~220 ms).
 
 ## Prerequisite
 
@@ -34,8 +52,8 @@ back to `-display curses`. To quit the curses display: `Esc` then `2` for the
 QEMU monitor, then type `quit`.
 
 > **Note** — curses can only draw a *text* screen, so it shows nothing now that
-> the guest is in graphics mode. Use `make run-gtk` to see the pixel. `make
-> test` is unaffected: it checks COM1, not the screen.
+> the guest is in graphics mode. Use `make run-gtk` to play. `make test` is
+> unaffected: it checks COM1, not the screen.
 
 | Target | What it does |
 |---|---|
@@ -51,9 +69,12 @@ QEMU monitor, then type `quit`.
 
 ```
 src/boot.asm        stage 1: the 512-byte boot sector
-src/main.asm        stage 2: the program (hello world, then halt)
+src/main.asm        stage 2: init, then the game loop
 src/lib/vga.inc     mode 13h setup
 src/lib/serial.inc  COM1 output via BIOS INT 14h
+src/lib/drawing.inc board matrix and 8×8 sprite renderer
+src/lib/snake.inc   game logic: movement, turning, apple/cake spawning
+src/lib/kb.inc      keyboard (INT 16h), tick pacing (INT 1Ah), RNG
 Makefile            build, run, test
 run.sh              every QEMU flag lives here
 ```
@@ -65,8 +86,8 @@ run.sh              every QEMU flag lives here
 2. `boot.asm` sets up a stack, then uses **INT 13h AH=42h** (extended LBA read)
    to load stage 2 from sector 1 onward to `0x7E00`, and jumps there.
 3. `main.asm` initialises COM1, switches to mode 13h, prints `Hello, World!` to
-   the serial port, writes a white pixel straight to `A000:0000`, then halts
-   with `cli` + `hlt` in a loop.
+   the serial port, seeds the RNG from the BIOS clock and enters the game
+   loop (below). On game over it halts with `cli` + `hlt` in a loop.
 
    The greeting no longer goes to the screen: BIOS teletype output still works
    in mode 13h, but it renders an 8×8 glyph into the framebuffer, which is not
@@ -84,7 +105,7 @@ so stage 2 can grow to hundreds of KB without touching the boot sector.
 | `0x00000`–`0x004FF` | real-mode interrupt vector table, BIOS data area |
 | `0x00500`–`0x07BFF` | free; the stack grows down from `0x7C00` |
 | `0x07C00`–`0x07DFF` | stage 1 (boot sector) |
-| `0x07E00`– | stage 2, code and data (room to `0x9FBFF`) |
+| `0x07E00`– | stage 2, code and data, then its `.bss` (tail array, board matrix); room to `0x9FBFF` |
 | `0xA0000` | VGA mode 13h framebuffer, 320×200, 1 byte per pixel |
 | `0xB8000` | VGA text buffer, 80×25, 2 bytes per cell (text mode only) |
 
@@ -113,25 +134,35 @@ Useful QEMU additions when something boots to a blank screen — add them to
   `CPU Reset` entries in the log.
 - `-monitor stdio` then `xp /160xb 0xb8000` — dump the text screen as raw bytes.
 
-## Growing this into the game
+## The game loop
 
-`main.asm` prints and halts; the game replaces that with a loop. The pieces not
-written yet:
+One iteration of the loop in `main.asm` is one tick:
 
-- **Keyboard** — poll bit 0 of port `0x64`, then read the scancode from `0x60`.
-  Polling avoids having to install an interrupt handler. BIOS INT 16h AH=01h is
-  the lazier alternative, but it drops key-release events.
-- **Timing** — read the BIOS tick counter at `0x0040:0x006C` for coarse frame
-  pacing, or program PIT channel 0 via ports `0x43`/`0x40` for something finer.
-- **Drawing** — `vga.inc` establishes the mode; nothing draws yet beyond the
-  one pixel `main.asm` pokes in directly. A game wants more than a pixel at a
-  time, so the routines to add there are a filled rectangle (a snake segment
-  is a block, not a point) and a back buffer to compose a whole frame in
-  before copying it over, so the screen never shows a half-drawn one.
-- **Score** — INT 10h AH=0Eh keeps rendering 8x8 ROM-font glyphs after the
-  switch to mode 13h, with BL as the palette index, so on-screen text needs
-  no embedded font and no glyph blitter. Pair it with AH=02h to place the
-  cursor. Verified working in mode 13h, so it is a sound basis for a score.
-- **Game code** — add `src/snake.asm`, `%include` it from `main.asm`, and call
-  into it instead of `puts`. The Makefile picks up new `src/lib/*.inc` files
-  automatically; a new top-level `.asm` include needs no change either.
+1. `snake_step` moves the head one cell (wrapping at the edges) and returns
+   the code of the cell it landed in, read from last tick's matrix.
+2. Body → halt. Apple/cake → mark it eaten and owe 1 or 4 segments of growth.
+3. The board `matrix` (one byte per cell) is rebuilt: cleared, then the snake
+   and any fruit are written in. Doing this *before* spawning means new fruit
+   never lands on the snake or on other fruit.
+4. `ensure_apple` places an apple if there is none; `maybe_cake` occasionally
+   places a cake.
+5. `draw_board` renders the matrix to the framebuffer: each cell code is also
+   a sprite index into an 8×8 sprite table, with a 1-pixel gap between cells,
+   so the board is 179×179 pixels, centred horizontally at the top.
+6. `check_key_or_wait` polls INT 16h for 4 timer ticks; the first key pressed
+   goes to `snake_turn`.
+
+Cell codes (`snake.inc`): 0 empty, 1–4 head facing up/down/left/right, 5 body,
+6 apple, 7 cake.
+
+Drawing goes straight to the visible framebuffer; there is no back buffer.
+
+## Ideas not done yet
+
+- **Score** — INT 10h AH=0Eh keeps rendering 8x8 ROM-font glyphs in mode
+  13h, with BL as the palette index, so on-screen text needs no embedded font.
+  Pair it with AH=02h to place the cursor.
+- **Restart** — game over currently halts the machine; it could wait for a key
+  and reset the state instead.
+- **Speed-up** — shorten the 4-tick wait as the snake grows, or program PIT
+  channel 0 via ports `0x43`/`0x40` for finer pacing than 18.2 Hz.
