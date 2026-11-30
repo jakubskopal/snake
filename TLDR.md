@@ -6,9 +6,13 @@ make                       # build build/snake.img
 make run-gtk               # boot it in a window
 ```
 
-**What you should see:** a black 320×200 screen with a **single white pixel in
-the top-left corner**. It is one pixel — easy to miss. `Hello, World!` goes to
-the serial log (`build/serial.log`), not the screen.
+**What you should see:** a 20×20 snake board at the top of a black 320×200
+screen, with the snake starting top-left and heading right. `Hello, World!`
+goes to the serial log (`build/serial.log`), not the screen.
+
+**Controls:** `w` `a` `s` `d` to turn. Apples add 1 segment, the rarer cake
+adds 4, the edges wrap around. Hitting your own body is game over: the machine
+halts with the last frame on screen.
 
 **To quit:** close the QEMU window. QEMU stays open after the guest halts, which
 is deliberate — a crash is visible instead of silently rebooting.
@@ -41,10 +45,12 @@ serial greeting, so it passes or fails regardless of what the screen is doing.
   broken — use `make run-gtk`. (To escape curses anyway: `Esc` then `2`, type
   `quit`.)
 - **`make run` picks curses when `$DISPLAY` is unset**, e.g. over plain SSH, and
-  you hit the same blank screen. Prefer `make run-gtk` when you want to look at
-  the pixel, `make test` when you just want to know it boots.
-- **Nothing happens after the pixel.** The program ends in `cli` + `hlt`; there
-  is no game loop yet.
+  you hit the same blank screen. Prefer `make run-gtk` when you want to play, `make test` when you just want to know it boots.
+- **The game freezes.** That is game over — you hit your own body and the
+  program halted with `cli` + `hlt`. There is no restart; close QEMU and run
+  it again.
+- **Keys do nothing.** Click into the QEMU window so it has keyboard focus;
+  only lowercase `w` `a` `s` `d` are recognised (Caps Lock off).
 
 ## Debugging
 
@@ -55,9 +61,9 @@ gdb -ex 'target remote :1234' -ex 'set architecture i8086' \
     -ex 'break *0x7c00' -ex continue
 ```
 
-To check the pixel really landed, read the framebuffer rather than squinting at
-the screen — byte 0 of `0xA0000` should be `0x0f` (white). Stop any other QEMU
-on the image first; it takes a write lock and a second one refuses to start:
+To inspect what was drawn, read the framebuffer or dump the screen from the
+QEMU monitor. Stop any other QEMU on the image first; it takes a write lock
+and a second one refuses to start:
 
 ```sh
 qemu-system-i386 -drive format=raw,file=build/snake.img -display none \
