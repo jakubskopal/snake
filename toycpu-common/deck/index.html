@@ -81,7 +81,10 @@ body.shownotes #notes{display:block}
     else return;
     e.preventDefault();
   });
-  stage.addEventListener('click', e => show(e.clientX < innerWidth / 3 ? i - 1 : i + 1));
+  stage.addEventListener('click', e => {
+    if (e.target.closest('a')) return;    // a link opens its page; the deck stays put
+    show(e.clientX < innerWidth / 3 ? i - 1 : i + 1);
+  });
   document.getElementById('prev').onclick = () => show(i - 1);
   document.getElementById('next').onclick = () => show(i + 1);
   document.getElementById('nbtn').onclick = () => document.body.classList.toggle('shownotes');
