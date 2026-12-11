@@ -7,7 +7,7 @@
 #   make test     boot it headless and check the greeting arrives on serial
 #   make debug    boot it stopped, waiting for GDB on :1234
 #   make web      build build/web/, a browser version running on v86, plus
-#                 the slide deck (deck/) at build/web/deck/
+#                 the slide decks (deck/, toycpu/deck/) under build/web/
 #   make serve    serve build/web/ on http://localhost:8086
 #   make clean    remove build/
 # ---------------------------------------------------------------------------
@@ -86,9 +86,10 @@ debug: $(IMG)
 # not let a file:// page fetch the image.
 WEB := $(BUILD)/web
 
-DECK := $(shell find deck -type f)
+DECK   := $(shell find deck -type f)
+TOYDECK := $(shell find toycpu/deck -type f)
 
-web: $(WEB)/index.html $(WEB)/snake.img $(WEB)/deck/index.html
+web: $(WEB)/index.html $(WEB)/snake.img $(WEB)/deck/index.html $(WEB)/toycpu/deck/index.html
 
 $(WEB)/index.html: web/index.html | $(BUILD)
 	@mkdir -p $(WEB)
@@ -103,6 +104,11 @@ $(WEB)/deck/index.html: $(DECK) | $(BUILD)
 	@mkdir -p $(WEB)
 	rm -rf $(WEB)/deck
 	cp -r deck $(WEB)/deck
+
+$(WEB)/toycpu/deck/index.html: $(TOYDECK) | $(BUILD)
+	@mkdir -p $(WEB)/toycpu
+	rm -rf $(WEB)/toycpu/deck
+	cp -r toycpu/deck $(WEB)/toycpu/deck
 
 serve: web
 	@echo "open http://localhost:8086/"

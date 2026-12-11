@@ -97,6 +97,11 @@ as the examples. Arrow keys or click to move, **N** shows speaker notes,
 the order, each slide is a fragment in `deck/slides/`, and
 [`deck/index.html`](deck/index.html) is a small standalone viewer.
 
+**https://jakubskopal.github.io/snake/toycpu/deck/** — the follow-up: design
+a toy CPU with an 8-instruction machine code, build it from 74xx logic chips,
+then write it in Verilog. The deck is in [`toycpu/deck/`](toycpu/deck/), the
+Verilog and its testbench in [`toycpu/`](toycpu/).
+
 ## Layout
 
 ```
@@ -109,6 +114,7 @@ src/lib/snake.inc   game logic: movement, turning, apple/cake spawning
 src/lib/kb.inc      keyboard (INT 16h), tick pacing (INT 1Ah), RNG
 web/index.html      browser version, booted by v86
 deck/               slide deck (served at /deck/)
+toycpu/             toy CPU in Verilog; its deck in toycpu/deck/
 Makefile            build, run, test, web
 run.sh              every QEMU flag lives here
 ```
