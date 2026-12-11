@@ -11,6 +11,9 @@
 // cycles, starting at cycle +at (default 20); +press2 and +at2 a second time.
 // Prints a trace of every instruction, draws the display, and PASS or FAIL.
 
+// Delays: #N waits N units of simulated time before the next statement.
+// Only simulation has them; real hardware ignores them, and toycpu.v itself
+// reacts only to clock edges. The next line makes a unit 1 ns (and rounds to 1 ns).
 `timescale 1ns/1ns
 module toycpu_tb;
     reg clk = 0, reset = 1;
@@ -25,6 +28,8 @@ module toycpu_tb;
     hex7seg hi (.hex(disp[7:4]), .seg(seg_hi));
     hex7seg lo (.hex(disp[3:0]), .seg(seg_lo));
 
+    // The clock flips every 5 ns: a 10 ns cycle, rising edges at 5, 15, 25 ns,
+    // falling edges at 10, 20, 30 ns.
     always #5 clk = ~clk;                      // 100 MHz, not that it matters
 
     reg [8*64-1:0] prog;
@@ -92,8 +97,16 @@ module toycpu_tb;
         $readmemh(prog, cpu.mem);
         $display("program %0s", prog);
 
+        // Hold reset through the first rising edge (5 ns) and let go at 12 ns,
+        // between the falling edge at 10 and the rising edge at 15, so reset
+        // never changes on an edge; the first real cycle is the edge at 15 ns.
         #12 reset = 0;
+        // wait is not a delay: it blocks until the CPU halts, or gives up
+        // after 20000 cycles in case a program never does.
         wait (halted || cycles >= 20000);
+        // Then wait just past the next falling edge (5 ns after the rising one),
+        // where the trace prints the last instruction, so its line comes
+        // before the summary below.
         #6;
 
         $write("shown  :");
