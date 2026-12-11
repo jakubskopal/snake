@@ -1,0 +1,15 @@
+<section id="buttons"><p class="eyebrow">Part 3 · Chips · new instruction · buttons.hex</p><h2>BTN: read two buttons</h2><div class="pair"><div class="btnleft"><pre class="code"><span class="c">0</span>  <span class="hx">50</span>   wait: BTN        <span class="c">; a = b, b = 0</span>
+<span class="c">1</span>  <span class="hx">70</span>         JZ wait    <span class="c">; nothing yet? again</span>
+<span class="c">2</span>  <span class="hx">80</span>         DSP        <span class="c">; show which: 01, 02, 03</span>
+<span class="c">3</span>  <span class="hx">00</span>         HLT</pre><pre class="term"><span class="pr">$</span> vvp -n toycpu_tb.vvp +prog=buttons.hex +press=2 +at=20 +expect=02
+   0: 50  BTN       A=  0   <span class="out">&lt;- buttons</span>
+   1: 70  JZ  0     A=  0
+<span class="dim">   … 7 more lines …</span>
+<span class="out">  -- button press: 10 --</span>
+   1: 70  JZ  0     A=  0
+   0: 50  BTN       A=  2   <span class="out">&lt;- buttons</span>
+   1: 70  JZ  0     A=  2
+   2: 80  DSP       A=  2   <span class="out">-&gt; display</span>
+   3: 00  HLT       A=  2
+shown  : <span class="out">02</span>   (28 clock cycles)
+<span class="pr">PASS</span></pre></div><div class="side"><p class="note"><b>B is two latches</b> in one 74x74. A press sets its latch at once, no clock needed.</p><p class="note"><b>BTN is LDA from the buttons.</b> A 74x244 puts B on the data lines instead of memory.</p><p class="note"><b>Read and clear on one tick.</b> A gets the old B as B clears, so no press is lost.</p><p class="note"><b>Holding counts again.</b> A button still down when B clears stays set.</p></div></div><aside>The CPU’s first input. Each button has its own latch, a flip-flop in a 74x74: pressing the button pulls the flip-flop’s preset pin, which sets it immediately, whatever the clock is doing. Together the two latches are the B register. BTN is opcode 5, machine code 50. In hardware it is LDA with a different source: the RAM’s outputs are switched off and a 74x244 buffer drives B onto the data lines, with the other six bits tied to 0, so A becomes 0, 1, 2 or 3. On the same clock edge the latches are clocked with 0, so A gets the old B while B clears: nothing pressed between two reads is ever lost, and nothing is counted twice. Two honest limits. A button still held down when B clears is set again at once, so holding a button reads as a press on every BTN; telling a press from a hold needs one more flip-flop per button. And the program has to keep asking: this is polling. Real CPUs add interrupts, so a press can stop the program and run a handler instead. Switch bounce is mostly harmless here, because extra pulses just set a latch that is already set. The program waits in a two-instruction loop until B is not zero, then shows which buttons were pressed: 01, 02 or 03 for both. In the simulation the testbench presses button 1 at clock cycle 20, while the program is waiting; I also ran it with the press at every cycle from 1 to 40, and it was never missed.</aside></section>

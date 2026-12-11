@@ -1,8 +1,22 @@
-import os, sys
+"""Gate-level pages for each module of the toy CPU.
+
+    python3 modules.py --variant dec|data1 --deck <variant>/deck [names]
+
+dec is toycpu/ (with DEC, opcode 9); data1 is toycpu-data1/ (no DEC, the
+constant 1 at F doubles as HLT). Code under `if DEC:` is the DEC variant's
+hardware; everything else is shared.
+"""
+import os, sys, argparse
 sys.path.insert(0, os.path.dirname(__file__))
 from modlib import *
 
-OUT = os.path.join(os.path.dirname(__file__), '..', 'deck', 'project', 'modules')
+_ap = argparse.ArgumentParser()
+_ap.add_argument('--variant', choices=['dec', 'data1'], required=True)
+_ap.add_argument('--deck', required=True)
+_ap.add_argument('only', nargs='*')
+ARGS = _ap.parse_args()
+DEC = ARGS.variant == 'dec'
+OUT = os.path.join(ARGS.deck, 'project', 'modules')
 os.makedirs(OUT, exist_ok=True)
 MODS = {}
 
@@ -29,6 +43,9 @@ def memory():
     b.append(wire('M300 410V354', DIM, arrow=True) + mono(110, 432, 'write data from A', 19, DIM) + wmark(300, 382, 8))
     b.append(wire('M540 290H640') + mono(552, 280, ov('O'), 19, DIM) + wmark(600, 290, 8))
     b.append(dot(640, 290))
+    if DEC:
+        r, r0, r1 = resistor(676, 196, label='8 × 10 kΩ'); b.append(r)
+        b.append(wire('M676 256V290') + dot(676, 290) + mono(676, 186, '+5 V', 16, DIM, 'middle'))
     b.append(wire('M640 410V296', DIM, arrow=True) + mono(560, 432, '74x244 from B · buttons', 19, DIM) + wmark(640, 372, 8))
     b.append(wire('M640 290H716', arrow=True))
     b.append(box(720, 250, 220, 80, '2 × 74x04', '8 inverters', TEAL))
@@ -99,7 +116,8 @@ def memory():
         '**Write** (STA): ~CS~ and ~WE~ both low. The selected row gets **load**, and S or R follows D, so the latch takes the bit from A.',
         '**Read**: ~CS~ low, ~WE~ high. The selected row’s bit passes the AND, the OR collects the one active row, and the tri-state buffer drives the ~O~ pin.',
         'The 74x189 gives the bit back **inverted** (~O~), so a 74x04 inverter turns it right way round onto the data lines. Two chips side by side make 8 bits: same address, ~CS~ and ~WE~, bits 0–3 and 4–7.',
-        'During BTN, ~CS~ goes high: the buffers let go of ~O~ (high impedance) and the 74x244 drives that node instead, so the buttons reach the data lines through the same inverters.',
+        *(['In BTN and DEC, ~CS~ is high and the RAM lets go of ~O~. In BTN the 74x244 drives it; in DEC nothing does, so eight 10 kΩ **pull-ups** hold it at 1 and the data lines read 0.']
+          if DEC else ['During BTN, ~CS~ goes high: the buffers let go of ~O~ (high impedance) and the 74x244 drives that node instead, so the buttons reach the data lines through the same inverters.']),
     ]
     return page('Memory', [('2 × ', '74x189'), ' + ', ('2 × ', '74x04')],
                 'Sixteen 8-bit cells you can write and read back, addressed by 4 bits.', ''.join(b), notes)
@@ -154,11 +172,16 @@ def addrmux():
 
 @module
 def amux():
-    body = mux_module('A input mux', None, None, 'data lines', 'adder', 7, 'ADD or SUB', '→ A register', 8, '8 bits')
+    if DEC:
+        body = mux_module('A input mux', None, None, 'data lines', 'adder', 7, 'ADD, SUB or DEC', '→ A register', 8, '8 bits')
+    else:
+        body = mux_module('A input mux', None, None, 'data lines', 'adder', 7, 'ADD or SUB', '→ A register', 8, '8 bits')
     notes = ['# How it works',
              'The same switch as the address mux, **Y = A·S̄ + B·S**, eight bits wide: two 74x157 chips side by side, each doing 4 bits, with one shared S.',
-             'A is the **data lines** (a value from memory, or the buttons during BTN). B is the **adder** output. S is wire ⑦ from Control: 1 for ADD and SUB, 0 otherwise.',
-             'So LDA and BTN put the data lines into A, and ADD and SUB put the sum there. Which one actually gets stored is decided by A’s own load signal ⑧, not by this mux.',
+             *(['A is the **data lines** (a value from memory, or the buttons during BTN). B is the **adder** output. S is wire ⑦ from Control: 1 for ADD, SUB and DEC, 0 otherwise.',
+                'So LDA and BTN put the data lines into A, and ADD, SUB and DEC put the adder’s result there. Which one actually gets stored is decided by A’s own load signal ⑧, not by this mux.']
+               if DEC else ['A is the **data lines** (a value from memory, or the buttons during BTN). B is the **adder** output. S is wire ⑦ from Control: 1 for ADD and SUB, 0 otherwise.',
+                'So LDA and BTN put the data lines into A, and ADD and SUB put the sum there. Which one actually gets stored is decided by A’s own load signal ⑧, not by this mux.']),
              'Both 74x157 enables ~G~ are tied to ground.']
     return page('A input mux', [('2 × ', '74x157')], 'Picks what register A will load: the data lines or the adder.', body, notes)
 
@@ -233,9 +256,13 @@ def ir():
 
 @module
 def areg():
-    body = reg_module('A', 'A input mux', 8, 'LDA, ADD, SUB or BTN', ['→ adder', '→ memory (write data)', '→ display', '→ A = 0 ?'])
+    if DEC:
+        body = reg_module('A', 'A input mux', 8, 'LDA, ADD, SUB, BTN or DEC', ['→ adder', '→ memory (write data)', '→ display', '→ A = 0 ?'])
+    else:
+        body = reg_module('A', 'A input mux', 8, 'LDA, ADD, SUB or BTN', ['→ adder', '→ memory (write data)', '→ display', '→ A = 0 ?'])
     notes = ['# How it works'] + REG_NOTES + [
-        'For A, ~E~ is wire ⑧ from Control: low during LDA, ADD, SUB and BTN. At the end of those instructions A stores whatever the A input mux shows; for every other instruction A keeps its value.']
+        *(['For A, ~E~ is wire ⑧ from Control: low during LDA, ADD, SUB, BTN and DEC. At the end of those instructions A stores whatever the A input mux shows; for every other instruction A keeps its value.']
+          if DEC else ['For A, ~E~ is wire ⑧ from Control: low during LDA, ADD, SUB and BTN. At the end of those instructions A stores whatever the A input mux shows; for every other instruction A keeps its value.'])]
     return page('A: the accumulator', [('', '74x377')], 'The one register the program works with.', body, notes)
 
 
@@ -299,14 +326,21 @@ def adder():
     b.append(box(160, 300, 150, 80, '2 × 74x86', '8 XOR gates', TEAL, tsize=16))
     b.append(wire('M310 340H316', arrow=True))
     b.append(box(320, 230, 240, 150, '2 × 74x283', '8-bit adder', TEAL, tsize=19))
-    b.append(wire('M235 440V384', PINK, arrow=True) + wire('M235 440H440V384', PINK, arrow=True) + num(235, 456, 10) + mono(256, 462, 'SUB', 19, PINK))
+    if DEC:
+        b.append(wire('M235 440V384', PINK, arrow=True) + num(235, 456, 10) + mono(256, 462, 'INV', 19, PINK))
+        b.append(wire('M440 440V384', PINK, arrow=True) + num(440, 456, 12) + mono(461, 462, 'carry in', 19, PINK))
+    else:
+        b.append(wire('M235 440V384', PINK, arrow=True) + wire('M235 440H440V384', PINK, arrow=True) + num(235, 456, 10) + mono(256, 462, 'SUB', 19, PINK))
     b.append(wire('M560 305H680', DIM, arrow=True) + mono(572, 295, 'sum', 19, DIM) + wmark(630, 305, 8) + mono(692, 311, '→ A input mux', 19, DIM))
     # one bit full adder
     b.append(text(60, 530, 'One bit: an XOR, then a full adder', 26, INK, HEAD, weight=700))
     b.append(chip(80, 560, 170, 200, '74x86', '', TEAL))
     b.append(chip(300, 560, 680, 330, '74x283', '(one of its 4 bits)', TEAL))
     b.append(wire('M40 640H120') + mono(40, 630, 'm i', 18, TXT))
-    b.append(wire('M40 720H120', PINK) + num(28, 720, 10) + mono(48, 710, 'SUB', 16, PINK))
+    if DEC:
+        b.append(wire('M40 720H120', PINK) + num(28, 720, 10) + mono(48, 710, 'INV', 16, PINK))
+    else:
+        b.append(wire('M40 720H120', PINK) + num(28, 720, 10) + mono(48, 710, 'SUB', 16, PINK))
     gx0, ix0, ox0 = g_xor(130, 680); b.append(gx0)
     b.append(wire(f'M120 640V{ix0[0][1]}H{ix0[0][0]}') + wire(f'M120 720V{ix0[1][1]}H{ix0[1][0]}', PINK))
     b.append(mono(ox0[0] + 6, 670, 'b i', 17, DIM))
@@ -336,14 +370,23 @@ def adder():
         b.append(box(bx, 970, 100, 56, f'bit {i}', None, TEAL, tsize=18))
         if i < 7:
             b.append(wire(f'M{bx} 998H{bx - 21}', DIM, arrow=True))
-    b.append(wire('M1210 998H1164', PINK, arrow=True) + mono(1214, 1004, 'SUB', 17, PINK))
+    if DEC:
+        b.append(wire('M1210 998H1164', PINK, arrow=True) + num(1228, 998, 12) + mono(1248, 1004, 'carry in', 17, PINK))
+    else:
+        b.append(wire('M1210 998H1164', PINK, arrow=True) + mono(1214, 1004, 'SUB', 17, PINK))
     b.append(mono(1060 - 3 * 125 - 12, 1050, '↑ C4 of the first 74x283 feeds C0 of the second', 16, DIM))
     notes = ['# How it works',
              'A **full adder** adds three bits: a, b and the carry from the bit below. The sum bit is **a ⊕ b ⊕ c** (two XORs), and it carries when at least two inputs are 1: **a·b + (a⊕b)·c**.',
              'Eight full adders in a chain add two 8-bit numbers. One 74x283 is four of them; two chips make eight, the first one’s carry out feeding the second one’s carry in. (Inside, the chip computes its carries with faster look-ahead logic, but the result is the same.)',
-             '**Subtraction** reuses the adder: a − m = a + (inverted m) + 1. With wire ⑩ SUB = 1, each 74x86 XOR flips its m bit, and SUB also goes into the first carry in, giving the + 1. With SUB = 0 the XORs pass m unchanged and it adds.',
-             'There is no clock: the sum is always there, a few tens of nanoseconds after a or m change. Only ADD and SUB let A store it.']
-    return page('Adder', [('2 × ', '74x283'), ' + ', ('2 × ', '74x86')], 'Always computing a + m, or a − m when SUB is on.', ''.join(b), notes)
+             *(['**Subtraction** reuses the adder: a − m = a + (inverted m) + 1. For SUB, wire ⑩ INV = 1 makes each 74x86 XOR flip its m bit, and ⑫ carry in = 1 gives the + 1.',
+                '**DEC** sets ⑩ but not ⑫, and the data lines are 0 then: a + 1111 1111 + 0 = a − 1. For ADD both are 0 and the XORs pass m unchanged.',
+                'There is no clock: the sum is always there, a few tens of nanoseconds after a or m change. Only ADD, SUB and DEC let A store it.']
+               if DEC else ['**Subtraction** reuses the adder: a − m = a + (inverted m) + 1. With wire ⑩ SUB = 1, each 74x86 XOR flips its m bit, and SUB also goes into the first carry in, giving the + 1. With SUB = 0 the XORs pass m unchanged and it adds.',
+                'There is no clock: the sum is always there, a few tens of nanoseconds after a or m change. Only ADD and SUB let A store it.'])]
+    if DEC:
+        return page('Adder', [('2 × ', '74x283'), ' + ', ('2 × ', '74x86')], 'Always computing a + m; with the inputs flipped and a carry in, a − m or a − 1.', ''.join(b), notes)
+    else:
+        return page('Adder', [('2 × ', '74x283'), ' + ', ('2 × ', '74x86')], 'Always computing a + m, or a − m when SUB is on.', ''.join(b), notes)
 
 
 # =============================================================== A = 0 ?
@@ -595,12 +638,18 @@ def control():
     b.append(text(dx + 8, 296, 'A', 15, TXT, MONO))
     b.append(label_in(dx, 390, 'FETCH', PINK) + text(dx + 8, 396, ov('G1'), 15, TXT, MONO))
     b.append(label_in(dx, 430, 'GND') + text(dx + 8, 436, ov('G2'), 15, TXT, MONO))
-    names = ['HLT', 'LDA', 'ADD', 'SUB', 'STA', 'BTN', 'JMP', 'JZ', 'DSP']
+    if DEC:
+        names = ['HLT', 'LDA', 'ADD', 'SUB', 'STA', 'BTN', 'JMP', 'JZ', 'DSP', 'DEC']
+    else:
+        names = ['HLT', 'LDA', 'ADD', 'SUB', 'STA', 'BTN', 'JMP', 'JZ', 'DSP']
     for i, nm in enumerate(names):
         y = dy + 50 + i * 30
         b.append(text(dx + 142, y + 5, str(i), 14, DIM, MONO, 'end'))
         b.append(wire(f'M{dx + 150} {y}H{dx + 180}') + text(dx + 188, y + 6, ov(nm), 17, INK, MONO, weight=700))
-    b.append(mono(dx + 150 + 38, dy + 50 + 9 * 30 + 6, '9–F: unused', 15, DIM))
+    if DEC:
+        b.append(mono(dx + 150 + 38, dy + 50 + 10 * 30 + 6, 'A–F: unused', 15, DIM))
+    else:
+        b.append(mono(dx + 150 + 38, dy + 50 + 9 * 30 + 6, '9–F: unused', 15, DIM))
     # gates
     b.append(text(60, 650, 'The gates: one output wire each', 26, INK, HEAD, weight=700))
     # ② PC LOAD̄ = AND(JMP̄, NAND(JZ, Z))
@@ -610,46 +659,91 @@ def control():
     g, k, q = g_and(480, 734); b.append(g + tag(480, 704, '74x08'))
     b.append(wire(f'M{p[0]} 720H455V{k[0][1]}H{k[0][0]}') + label_in(k[1][0], k[1][1], ov('JMP')))
     b.append(out_num(q[0], 734, 560, 2, 'PC ' + ov('LOAD')))
-    # ④ CS̄ = NOT BTN̄
-    g, i, o = g_not(320, 820); b.append(g + tag(320, 796, '74x04') + label_in(320, 820, ov('BTN')))
-    b.append(out_num(o[0], 820, 560, 4, 'RAM ' + ov('CS')))
+    if DEC:
+        # ④ CS̄ = NAND(BTN̄, DEC̄): RAM off in BTN and DEC
+        g, j, p = g_nand(320, 820); b.append(g + tag(320, 790, '74x00'))
+        b.append(label_in(j[0][0], j[0][1], ov('BTN')) + label_in(j[1][0], j[1][1], ov('DEC')))
+        b.append(out_num(p[0], 820, 560, 4, 'RAM ' + ov('CS')))
+    else:
+        # ④ CS̄ = NOT BTN̄
+        g, i, o = g_not(320, 820); b.append(g + tag(320, 796, '74x04') + label_in(320, 820, ov('BTN')))
+        b.append(out_num(o[0], 820, 560, 4, 'RAM ' + ov('CS')))
     # ⑤ WE̅ = NAND(STA, clk̅)
-    g, i, o = g_not(240, 886); b.append(g + tag(240, 862, '74x04') + label_in(240, 886, ov('STA')))
-    g, j, p = g_nand(380, 900); b.append(g + tag(380, 870, '74x00'))
-    b.append(wire(f'M{o[0]} 886H{j[0][0]}') + label_in(j[1][0], j[1][1], ov('clk'), BLUE))
-    b.append(out_num(p[0], 900, 560, 5, 'RAM ' + ov('WE')))
-    # ⑩ SUB = NOT SUB̄
-    g, i, o = g_not(320, 990); b.append(g + tag(320, 966, '74x04') + label_in(320, 990, ov('SUB')))
-    b.append(out_num(o[0], 990, 560, 10, 'SUB'))
-    # ⑦ = NAND(ADD̄, SUB̄)
+    if DEC:
+        g, i, o = g_not(240, 906); b.append(g + tag(240, 882, '74x04') + label_in(240, 906, ov('STA')))
+        g, j, p = g_nand(380, 920); b.append(g + tag(380, 890, '74x00'))
+        b.append(wire(f'M{o[0]} 906H{j[0][0]}') + label_in(j[1][0], j[1][1], ov('clk'), BLUE))
+        b.append(out_num(p[0], 920, 560, 5, 'RAM ' + ov('WE')))
+        # ⑩ INV = NAND3(SUB̄, DEC̄, 1)
+        g, j, p = g_nand(320, 1010, n=3); b.append(g + tag(320, 970, '74x10'))
+        b.append(label_in(j[0][0], j[0][1], ov('SUB')) + label_in(j[1][0], j[1][1], ov('DEC')) + label_in(j[2][0], j[2][1], '1'))
+        b.append(out_num(p[0], 1010, 560, 10, 'INV'))
+        # ⑫ carry in = NOT SUB̄
+        g, i, o = g_not(320, 1090); b.append(g + tag(320, 1066, '74x04') + label_in(320, 1090, ov('SUB')))
+        b.append(out_num(o[0], 1090, 560, 12, 'carry in'))
+        # ⑦ = NAND3(ADD̄, SUB̄, DEC̄)
+    else:
+        g, i, o = g_not(240, 886); b.append(g + tag(240, 862, '74x04') + label_in(240, 886, ov('STA')))
+        g, j, p = g_nand(380, 900); b.append(g + tag(380, 870, '74x00'))
+        b.append(wire(f'M{o[0]} 886H{j[0][0]}') + label_in(j[1][0], j[1][1], ov('clk'), BLUE))
+        b.append(out_num(p[0], 900, 560, 5, 'RAM ' + ov('WE')))
+        # ⑩ SUB = NOT SUB̄
+        g, i, o = g_not(320, 990); b.append(g + tag(320, 966, '74x04') + label_in(320, 990, ov('SUB')))
+        b.append(out_num(o[0], 990, 560, 10, 'SUB'))
+        # ⑦ = NAND(ADD̄, SUB̄)
     X = 830
-    g, j, p = g_nand(X, 720); b.append(g + tag(X, 690, '74x00'))
-    b.append(label_in(j[0][0], j[0][1], ov('ADD')) + label_in(j[1][0], j[1][1], ov('SUB')))
-    b.append(out_num(p[0], 720, 1000, 7, 'A mux S'))
-    # ⑧ = AND(AND(LDA̅, ADD̅), AND(SUB̅, BTN̅))
-    g, j1, p1 = g_and(X, 810); b.append(g + tag(X, 780, '74x08'))
-    b.append(label_in(j1[0][0], j1[0][1], ov('LDA')) + label_in(j1[1][0], j1[1][1], ov('ADD')))
-    g, j2, p2 = g_and(X, 890); b.append(g + tag(X, 936, '74x08'))
-    b.append(label_in(j2[0][0], j2[0][1], ov('SUB')) + label_in(j2[1][0], j2[1][1], ov('BTN')))
-    g, j3, p3 = g_and(X + 110, 850); b.append(g + tag(X + 110, 820, '74x08'))
-    b.append(wire(f'M{p1[0]} 810H{X + 85}V{j3[0][1]}H{j3[0][0]}') + wire(f'M{p2[0]} 890H{X + 85}V{j3[1][1]}H{j3[1][0]}'))
-    b.append(out_num(p3[0], 850, 1040, 8, 'A ' + ov('E')))
+    if DEC:
+        g, j, p = g_nand(X, 720, n=3); b.append(g + tag(X, 680, '74x10'))
+        b.append(label_in(j[0][0], j[0][1], ov('ADD')) + label_in(j[1][0], j[1][1], ov('SUB')) + label_in(j[2][0], j[2][1], ov('DEC')))
+        b.append(out_num(p[0], 720, 1040, 7, 'A mux S'))
+        # ⑧ A Ē = AND(NOT ⑦, AND(LDA̅, BTN̅))
+        bx = p[0] + 16
+        b.append(dot(bx, 720) + wire(f'M{bx} 720V800'))
+        g, i, o = g_not(bx, 800); b.append(g + tag(bx + 52, 790, '74x04'))
+        g, j1, p1 = g_and(X, 900); b.append(g + tag(X, 940, '74x08'))
+        b.append(label_in(j1[0][0], j1[0][1], ov('LDA')) + label_in(j1[1][0], j1[1][1], ov('BTN')))
+        g, j3, p3 = g_and(X + 160, 850); b.append(g + tag(X + 160, 820, '74x08'))
+        b.append(wire(f'M{o[0]} 800H{X + 140}V{j3[0][1]}H{j3[0][0]}') + wire(f'M{p1[0]} 900H{X + 140}V{j3[1][1]}H{j3[1][0]}'))
+        b.append(out_num(p3[0], 850, 1080, 8, 'A ' + ov('E')))
+    else:
+        g, j, p = g_nand(X, 720); b.append(g + tag(X, 690, '74x00'))
+        b.append(label_in(j[0][0], j[0][1], ov('ADD')) + label_in(j[1][0], j[1][1], ov('SUB')))
+        b.append(out_num(p[0], 720, 1000, 7, 'A mux S'))
+        # ⑧ = AND(AND(LDA̅, ADD̅), AND(SUB̅, BTN̅))
+        g, j1, p1 = g_and(X, 810); b.append(g + tag(X, 780, '74x08'))
+        b.append(label_in(j1[0][0], j1[0][1], ov('LDA')) + label_in(j1[1][0], j1[1][1], ov('ADD')))
+        g, j2, p2 = g_and(X, 890); b.append(g + tag(X, 936, '74x08'))
+        b.append(label_in(j2[0][0], j2[0][1], ov('SUB')) + label_in(j2[1][0], j2[1][1], ov('BTN')))
+        g, j3, p3 = g_and(X + 110, 850); b.append(g + tag(X + 110, 820, '74x08'))
+        b.append(wire(f'M{p1[0]} 810H{X + 85}V{j3[0][1]}H{j3[0][0]}') + wire(f'M{p2[0]} 890H{X + 85}V{j3[1][1]}H{j3[1][0]}'))
+        b.append(out_num(p3[0], 850, 1040, 8, 'A ' + ov('E')))
     # direct wires
-    b.append(label_in(X + 30, 990, ov('DSP')) + out_num(X + 30, 990, 1000, 9, 'display ' + ov('LE')))
-    b.append(label_in(X + 30, 1040, ov('BTN')) + out_num(X + 30, 1040, 1000, 11, 'B, 74x244'))
+    if DEC:
+        b.append(label_in(X + 30, 1010, ov('DSP')) + out_num(X + 30, 1010, 1040, 9, 'display ' + ov('LE')))
+        b.append(label_in(X + 30, 1090, ov('BTN')) + out_num(X + 30, 1090, 1040, 11, 'B, 74x244'))
+    else:
+        b.append(label_in(X + 30, 990, ov('DSP')) + out_num(X + 30, 990, 1000, 9, 'display ' + ov('LE')))
+        b.append(label_in(X + 30, 1040, ov('BTN')) + out_num(X + 30, 1040, 1000, 11, 'B, 74x244'))
     notes = ['# How it works',
              '**Phase.** One flip-flop of the 74x74 feeds its ~Q~ back to D, so it flips every tick: FETCH, EXECUTE, FETCH… Q is EXECUTE (① ⑥), ~Q~ is FETCH (③).',
              '**Halt.** The other is set at once by ~HLT~ on ~PRE~. Its ~Q~ goes low, the NAND stops passing the 555, and the clock stops. ~reset~ clears both.',
              '**Decode.** The 74x154 makes one of 16 wires low for the opcode. It is enabled only in EXECUTE (~G1~ = FETCH), so in FETCH no instruction acts.',
-             '**Gates.** The decoder outputs are active low, so “ADD or SUB” is a NAND of ~ADD~ and ~SUB~, and “none of LDA, ADD, SUB, BTN” is an AND of all four.',
+             *(['**Gates.** Decoder outputs are active low, so OR becomes NAND: ⑦ “ADD, SUB or DEC” is a 3-input NAND. ⑧ adds LDA and BTN: NOT ⑦, AND ~LDA~, AND ~BTN~.',
+                '**DEC.** The RAM ④ and the 74x244 are both off, so pull-ups make the data lines 0. ⑩ INV flips that to 1111 1111, ⑫ carry in stays 0: A + 255 = A − 1.']
+               if DEC else ['**Gates.** The decoder outputs are active low, so “ADD or SUB” is a NAND of ~ADD~ and ~SUB~, and “none of LDA, ADD, SUB, BTN” is an AND of all four.']),
              '⑤ ~WE~ is low only while clk is low in a STA tick, so the address is steady before the RAM writes.',
-             'Used: 4 NAND, 4 AND, 5 of the 6 NOT gates.']
-    return page('Control', [('', '74x74'), ' + ', ('', '74x154'), ' + ', ('', '74x00'), ' + ', ('', '74x08'), ' + ', ('', '74x04')],
-                'Two flip-flops, a decoder and a handful of gates: the CPU’s conductor.', ''.join(b), notes)
+             *(['Used: 4 NAND, 2 of the 3 three-input NANDs, 3 AND, 5 of the 6 NOT gates.']
+               if DEC else ['Used: 4 NAND, 4 AND, 5 of the 6 NOT gates.'])]
+    if DEC:
+        return page('Control', [('', '74x74'), ' + ', ('', '74x154'), ' + ', ('', '74x00'), ' + ', ('', '74x10'), ' + ', ('', '74x08'), ' + ', ('', '74x04')],
+                    'Two flip-flops, a decoder and a handful of gates: the CPU’s conductor.', ''.join(b), notes, H=1160)
+    else:
+        return page('Control', [('', '74x74'), ' + ', ('', '74x154'), ' + ', ('', '74x00'), ' + ', ('', '74x08'), ' + ', ('', '74x04')],
+                    'Two flip-flops, a decoder and a handful of gates: the CPU’s conductor.', ''.join(b), notes)
 
 
 if __name__ == '__main__':
-    only = sys.argv[1:]
+    only = ARGS.only
     for name, fn in MODS.items():
         if only and name not in only:
             continue

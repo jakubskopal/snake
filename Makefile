@@ -87,8 +87,8 @@ debug: $(IMG)
 WEB := $(BUILD)/web
 
 DECK   := $(shell find deck -type f)
-TOYDECK := $(shell find toycpu/deck -type f)
-TOYDECK_DATA1 := $(shell find toycpu-data1/deck -type f)
+TOYDECK := $(shell find -L toycpu/deck -type f)
+TOYDECK_DATA1 := $(shell find -L toycpu-data1/deck -type f)
 
 web: $(WEB)/index.html $(WEB)/snake.img $(WEB)/deck/index.html $(WEB)/toycpu/deck/index.html $(WEB)/toycpu-data1/deck/index.html
 
@@ -109,14 +109,14 @@ $(WEB)/deck/index.html: $(DECK) | $(BUILD)
 $(WEB)/toycpu/deck/index.html: $(TOYDECK) | $(BUILD)
 	@mkdir -p $(WEB)/toycpu
 	rm -rf $(WEB)/toycpu/deck
-	cp -r toycpu/deck $(WEB)/toycpu/deck
+	cp -rL toycpu/deck $(WEB)/toycpu/deck
 
 # The second variant of the toy CPU (no DEC; the constant 1 at F doubles
 # as HLT) lives in toycpu-data1/, its deck at toycpu-data1/deck/.
 $(WEB)/toycpu-data1/deck/index.html: $(TOYDECK_DATA1) | $(BUILD)
 	@mkdir -p $(WEB)/toycpu-data1
 	rm -rf $(WEB)/toycpu-data1/deck
-	cp -r toycpu-data1/deck $(WEB)/toycpu-data1/deck
+	cp -rL toycpu-data1/deck $(WEB)/toycpu-data1/deck
 
 serve: web
 	@echo "open http://localhost:8086/"

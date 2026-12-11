@@ -40,6 +40,9 @@ module toycpu_tb;
             0: name = "HLT"; 1: name = "LDA"; 2: name = "ADD"; 3: name = "SUB";
             4: name = "STA"; 5: name = "BTN"; 6: name = "JMP"; 7: name = "JZ ";
             8: name = "DSP";
+`ifdef HAS_DEC
+            9: name = "DEC";   // only the toycpu/ variant has DEC
+`endif
             default: name = "NOP";
         endcase
     endfunction
