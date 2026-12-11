@@ -94,7 +94,7 @@ td.sp{color:#5E6573}
 .foot{margin-top:28px;font-size:26px;color:#5E6573}
 .dark .foot{color:#9AA4B5}
 table.isa,table.ctl{font-variant-ligatures:none}
-table.ctl td{font-size:26px;padding:6px 20px 6px 0}
+table.ctl td{font-size:24px;padding:6px 32px 6px 0}
 table.ctl td.ph{font-family:'JetBrains Mono','Courier New',monospace;font-size:24px;color:#9AA4B5;white-space:nowrap}
 
 /* the chip box */
