@@ -162,3 +162,4 @@ td.mn{color:#3A4150;white-space:nowrap}
 .eyebrow .xlink{color:#E879A6;text-decoration:none;border-bottom:2px solid #E879A6}
 .refs{font-size:21px;line-height:1.7;margin-top:24px}
 .refs .xlink{color:#E879A6;text-decoration:none;border-bottom:1.5px solid #E879A6;font-weight:600}
+.refs .xlink.cam{border-bottom:none}
