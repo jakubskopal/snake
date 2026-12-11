@@ -12,7 +12,8 @@
 //   5   OUT   out = A                   (operand ignored)
 //   6   JMP n PC = n
 //   7   JZ  n if (A == 0) PC = n
-//   8-F       spare: do nothing (NOP)
+//   8   DSP   display = A: two hex digits (operand ignored)
+//   9-F       spare: do nothing (NOP)
 //
 // Every instruction takes two clock cycles: FETCH, then EXECUTE.
 
@@ -22,6 +23,7 @@ module toycpu (
     input  wire       reset,
     output reg  [7:0] out,      // the OUT register: 8 LEDs on the real board
     output wire       out_we,   // high during an OUT: "out changes on this clock"
+    output reg  [7:0] disp,     // the display latch: two hex digits (2 x 9368)
     output reg        halted
 );
     // ---- state: everything the CPU remembers between clock ticks ----
@@ -43,6 +45,7 @@ module toycpu (
             pc      <= 0;
             a       <= 0;
             out     <= 0;
+            disp    <= 0;
             execute <= 0;
             halted  <= 0;
         end else if (!halted) begin
@@ -63,7 +66,8 @@ module toycpu (
                     4'h5: out    <= a;          // OUT
                     4'h6: pc     <= n;          // JMP n
                     4'h7: if (a == 0) pc <= n;  // JZ n
-                    default: ;                  // 8-F: NOP
+                    4'h8: disp   <= a;          // DSP
+                    default: ;                  // 9-F: NOP
                 endcase
             end
         end

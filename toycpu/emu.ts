@@ -4,6 +4,7 @@
 const mem = Uint8Array.from([0x1E,0x50,0x75,0x3F,0x61,0x00,
                     0,0,0,0,0,0,0,0, 0x05,0x01]);
 let pc = 0, a = 0;
+const hex = (v: number) => v.toString(16).padStart(2, '0');
 for (;;) {
   const ir = mem[pc];                 // fetch
   pc = (pc + 1) & 0xF;
@@ -17,5 +18,6 @@ for (;;) {
     case 0x5: console.log(a); break;          // OUT
     case 0x6: pc = n; break;                  // JMP
     case 0x7: if (a === 0) pc = n; break;     // JZ
+    case 0x8: console.log(hex(a)); break;     // DSP
   }
 }

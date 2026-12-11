@@ -1,8 +1,8 @@
 # toycpu: a toy 8-bit CPU
 
 The CPU designed in the slide deck *Build a toy CPU from scratch*: one
-accumulator, a 4-bit program counter, 16 bytes of memory and eight
-instructions. Each instruction is one byte, a 4-bit opcode and a 4-bit operand.
+accumulator, a 4-bit program counter, 16 bytes of memory, nine instructions
+and a two-digit hex display. Each instruction is one byte, a 4-bit opcode and a 4-bit operand.
 
 | Op | Name  | Effect                 |
 |----|-------|------------------------|
@@ -14,17 +14,22 @@ instructions. Each instruction is one byte, a 4-bit opcode and a 4-bit operand.
 | 5  | OUT   | out = A                |
 | 6  | JMP n | PC = n                 |
 | 7  | JZ n  | if A == 0 then PC = n  |
+| 8  | DSP   | display = A, in hex    |
 
-Opcodes 8–F do nothing. Every instruction takes two clock cycles, fetch then
+Opcodes 9–F do nothing. Every instruction takes two clock cycles, fetch then
 execute.
 
 ## Files
 
-- `toycpu.v`: the CPU in Verilog: 71 lines, 46 without comments and blank lines.
+- `toycpu.v`: the CPU in Verilog: 75 lines, 49 without comments and blank lines.
+- `hex7seg.v`: the display decoder, what one DM9368 chip does: 4 bits in,
+  7 segments out, 0–9 and A–F.
 - `toycpu_tb.v`: the testbench. It loads a program, runs it until `HLT`,
-  prints a trace and checks the bytes the program sent to `OUT`.
+  prints a trace, draws the display in text, and checks the bytes the program
+  sent to `OUT` (and, with `+display`, what the display shows).
 - `countdown.hex`: prints 5 4 3 2 1 0 (the example from the slides).
-- `add.hex`: adds 7 and 35, stores the sum with `STA`, prints 42.
+- `add.hex`: adds 7 and 35, stores the sum with `STA`, prints 42 and shows
+  `2A` on the display.
 - `emu.ts`: the same CPU as a TypeScript interpreter loop.
 
 ## Run it
