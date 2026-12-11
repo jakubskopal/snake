@@ -2,14 +2,17 @@
 <span class="pr">$</span> vvp -n toycpu_tb.vvp
 program countdown.hex
    0: 1e  LDA 14   A=  5
-   1: 50  OUT      A=  5   <span class="out">-&gt; out</span>
+   1: 80  DSP      A=  5   <span class="out">-&gt; display</span>
    2: 75  JZ   5   A=  5
    3: 3f  SUB 15   A=  4
    4: 61  JMP  1   A=  4
-   1: 50  OUT      A=  4   <span class="out">-&gt; out</span>
-<span class="dim">   … 14 more lines …</span>
-   1: 50  OUT      A=  0   <span class="out">-&gt; out</span>
+<span class="dim">   … 16 more lines …</span>
+   1: 80  DSP      A=  0   <span class="out">-&gt; display</span>
    2: 75  JZ   5   A=  0
    5: 00  HLT      A=  0
-output : <span class="out">5 4 3 2 1 0</span>   (48 clock cycles)
-<span class="pr">PASS</span></pre><div class="side"><p class="note"><b>48 cycles</b> = 24 instructions × 2 ticks.</p><p class="note"><b>Same bytes, same output</b> as the hand trace and <span class="mono">emu.ts</span>.</p><p class="note"><b><span class="mono">make -C toycpu</span></b> also runs <span class="mono">add.hex</span>, which uses STA and prints 42.</p></div></div><aside>This is real output from Icarus Verilog, a free simulator (sudo apt install iverilog); only the middle 14 lines are cut. The testbench, toycpu_tb.v, is a second Verilog module that plays the outside world: it makes a clock, holds reset for a moment, loads countdown.hex into the CPU’s memory with $readmemh, and prints a line after every instruction. When the CPU halts it compares what went to OUT with the expected bytes, 05 04 03 02 01 00, and prints PASS or FAIL. make -C toycpu runs this and a second program, add.hex, which adds 7 and 35, stores the sum with STA, reads it back and prints 42. Both pass. Each line shows the address, the byte, the instruction and A after it ran. Notice the jump back from address 4 to 1, and the final JZ jumping to 5. On real chips with a 555 clock at a few hertz you would watch the same thing happen on the LEDs.</aside></section>
+shown  : <span class="out">05 04 03 02 01 00</span>   (48 clock cycles)
+display:
+<span class="out">    _    _
+   | |  | |
+   |_|  |_|</span>
+<span class="pr">PASS</span></pre><div class="side"><p class="note"><b>48 cycles</b> = 24 instructions × 2 ticks.</p><p class="note"><b>Same bytes, same output</b> as the hand trace and <span class="mono">emu.ts</span>.</p><p class="note"><b><span class="mono">make -C toycpu</span></b> also runs <span class="mono">add.hex</span> (STA, shows 2A) and <span class="mono">buttons.hex</span>.</p></div></div><aside>This is real output from Icarus Verilog, a free simulator (sudo apt install iverilog); only the middle 16 lines are cut. The testbench, toycpu_tb.v, is a second Verilog module that plays the outside world: it makes a clock, holds reset for a moment, loads countdown.hex into the CPU’s memory with $readmemh, and prints a line after every instruction. When the CPU halts it draws the display from its segment bits, compares everything DSP sent to it with the expected bytes, 05 04 03 02 01 00, and prints PASS or FAIL. make -C toycpu runs this and two more programs: add.hex adds 7 and 35, stores the sum with STA, reads it back and shows 2A; buttons.hex waits for a button that the testbench presses at clock cycle 20. All three pass. Each line shows the address, the byte, the instruction and A after it ran. Notice the jump back from address 4 to 1, and the final JZ jumping to 5. On real chips with a 555 clock at a few hertz you would watch the same thing happen on the display.</aside></section>

@@ -98,7 +98,7 @@ the order, each slide is a fragment in `deck/slides/`, and
 [`deck/index.html`](deck/index.html) is a small standalone viewer.
 
 **https://jakubskopal.github.io/snake/toycpu/deck/** — the follow-up: design
-a toy CPU with an 8-instruction machine code, build it from 74xx logic chips,
+a toy CPU with a 9-instruction machine code, build it from 74xx logic chips,
 then write it in Verilog. The deck is in [`toycpu/deck/`](toycpu/deck/), the
 Verilog and its testbench in [`toycpu/`](toycpu/).
 
