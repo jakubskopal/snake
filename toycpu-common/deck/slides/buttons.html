@@ -1,4 +1,4 @@
-<section id="buttons"><p class="eyebrow">Part 3 · Chips · new instruction · buttons.hex</p><h2>BTN: read two buttons</h2><div class="pair"><div class="btnleft"><pre class="code"><span class="c">0</span>  <span class="hx">50</span>   wait: BTN        <span class="c">; a = b, b = 0</span>
+<section id="buttons"><p class="eyebrow">Part 3 · Chips · new instruction · <a class="xlink file" href="https://github.com/jakubskopal/snake/blob/master/toycpu-common/buttons.hex" target="_blank" rel="noopener" title="toycpu-common/buttons.hex on GitHub">buttons.hex</a></p><h2>BTN: read two buttons</h2><div class="pair"><div class="btnleft"><pre class="code"><span class="c">0</span>  <span class="hx">50</span>   wait: BTN        <span class="c">; a = b, b = 0</span>
 <span class="c">1</span>  <span class="hx">70</span>         JZ wait    <span class="c">; nothing yet? again</span>
 <span class="c">2</span>  <span class="hx">80</span>         DSP        <span class="c">; show which: 01, 02, 03</span>
 <span class="c">3</span>  <span class="hx">00</span>         HLT</pre><pre class="term"><span class="pr">$</span> vvp -n toycpu_tb.vvp +prog=buttons.hex +press=2 +at=20 +expect=02

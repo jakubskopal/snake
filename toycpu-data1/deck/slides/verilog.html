@@ -1,1 +1,17 @@
-../../../toycpu-common/deck/slides/verilog.html
+<section id="verilog"><p class="eyebrow">Part 4 · Verilog · <a class="xlink file" href="https://github.com/jakubskopal/snake/blob/master/toycpu-data1/toycpu.v" target="_blank" rel="noopener" title="toycpu-data1/toycpu.v on GitHub">toycpu.v</a></p><h2>Chips become declarations</h2><div class="pair"><pre class="code"><span class="k">reg</span> [7:0] mem [0:15];   <span class="c">// 2 × 74x189</span>
+<span class="k">reg</span> [3:0] pc;           <span class="c">// 74x161</span>
+<span class="k">reg</span> [7:0] ir;           <span class="c">// 74x377</span>
+<span class="k">reg</span> [7:0] a;            <span class="c">// 74x377</span>
+<span class="k">reg</span> [1:0] b;            <span class="c">// 74x74</span>
+<span class="k">reg</span>       execute;      <span class="c">// 74x74</span>
+
+<span class="k">wire</span> [3:0] op = ir[7:4];  <span class="c">// decode is</span>
+<span class="k">wire</span> [3:0] n  = ir[3:0];  <span class="c">// just wires</span>
+<span class="k">wire</span> [7:0] m  = mem[n];
+
+<span class="k">always</span> @(<span class="k">posedge</span> clk)
+  <span class="k">if</span> (!execute) <span class="k">begin</span>      <span class="c">// FETCH</span>
+    ir      &lt;= mem[pc];
+    pc      &lt;= pc + 1;
+    execute &lt;= 1;
+  <span class="k">end else begin</span>           <span class="c">// EXECUTE: next slide</span></pre><div class="side"><p class="note"><b>reg</b> is a row of flip-flops. It changes only on the clock tick.</p><p class="note"><b>wire</b> is a connection. It always equals its formula, like a getter.</p><p class="note"><b>&lt;=</b> stores at the tick, all at once: <span class="mono">ir</span> and <span class="mono">pc</span> change together.</p></div></div><aside>Why Verilog: it is the most widely used hardware description language, the toolchain is free and small (Icarus Verilog simulates it, Yosys synthesizes it), and at this size it reads almost like C. I also considered Amaranth, which is Python: its syntax would be more familiar, but it adds a layer (Python code that builds a circuit, with m.d.sync += and with m.Switch) that is harder to explain than the circuit itself. VHDL is more verbose. For 60 lines, plain Verilog wins. This excerpt is from toycpu-data1/toycpu.v, with the reset, halted and button-latch lines left out and the comments shortened. Read it as a parts list: each reg is a chip from the parts box, with the chip number in the comment. The wires are the decode: slicing bits costs nothing, it is just which pins you connect. The big idea is &lt;=, the non-blocking assignment. Everything on the right is read before anything on the left changes, so pc &lt;= pc + 1 and ir &lt;= mem[pc] use the old pc, exactly like flip-flops that all latch on the same clock edge.</aside></section>
