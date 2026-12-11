@@ -1,0 +1,10 @@
+<section id="gates"><p class="eyebrow">Part 3 · Chips</p><h2>Two tricks with plain gates</h2><div class="duo"><div><h3>SUB is ADD in disguise</h3><p>XOR flips every bit of the operand when SUB is on; the adder’s carry-in adds the 1.</p><pre class="code">a - b  ==  a + ~b + 1
+
+ 5   0000 0101
+~1   1111 1110   <span class="c">74x86 XOR</span>
++1           1   <span class="c">carry-in</span>
+ 4   0000 0100   <span class="c">carry-out dropped</span></pre></div><div><h3>“Is A zero?” is a NOR</h3><p>A NOR gives 1 only when both inputs are 0. Four NORs test pairs of bits, one AND joins them.</p><pre class="code">z = !(a7 | a6) &amp; !(a5 | a4)
+  &amp; !(a3 | a2) &amp; !(a1 | a0)
+
+<span class="c">4 × NOR:          74x02</span>
+<span class="c">1 × 4-input AND:  74x21</span></pre></div></div><aside>Two places where the hardware is cleverer than the TypeScript. Subtraction: computers subtract by adding the two’s complement. Flip all the bits of b and add 1, and adding that is the same as subtracting b, once you drop the carry out of the top bit. A XOR gate with one input tied to the SUB control line is a switchable inverter: SUB = 0 passes the bit through, SUB = 1 flips it. The same SUB line goes into the carry-in of the low adder chip, which supplies the + 1. So one 8-bit adder does both ADD and SUB, for the price of two 74x86 chips. Zero test: a NOR gate is 1 only if both its inputs are 0. Pair up the 8 bits of A into 4 NORs, then AND the four results: one 74x02 and half a 74x21. That single wire, Z, is the only thing JZ looks at.</aside></section>
