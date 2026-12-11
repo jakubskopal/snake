@@ -3,17 +3,17 @@
 // One instruction = one byte:  [ opcode : 4 bits | operand : 4 bits ]
 // 16 bytes of memory hold both the program and its data.
 //
-//   op  name  what it does              (n = the operand, 0..15)
-//   0   HLT   stop
-//   1   LDA n A = mem[n]
-//   2   ADD n A = A + mem[n]
-//   3   SUB n A = A - mem[n]
-//   4   STA n mem[n] = A
-//   5   BTN   A = B, then B = 0: read and clear the button latches
-//   6   JMP n PC = n
-//   7   JZ  n if (A == 0) PC = n
-//   8   DSP   display = A: two hex digits
-//   9-F       spare: do nothing (NOP)
+//   op  name    what it does            (n = the operand, 0..15; [n] = the byte at address n)
+//   0   HLT     stop
+//   1   LDA [n] A = mem[n]
+//   2   ADD [n] A = A + mem[n]
+//   3   SUB [n] A = A - mem[n]
+//   4   STA [n] mem[n] = A
+//   5   BTN     A = B, then B = 0: read and clear the button latches
+//   6   JMP n   PC = n
+//   7   JZ  n   if (A == 0) PC = n
+//   8   DSP     display = A: two hex digits
+//   9-F         spare: do nothing (NOP)
 //
 // BTN and DSP ignore their operand.
 // Every instruction takes two clock cycles: FETCH, then EXECUTE.
@@ -67,10 +67,10 @@ module toycpu (
                     execute <= 0;
                     case (op)
                         4'h0: halted <= 1;          // HLT
-                        4'h1: a      <= m;          // LDA n
-                        4'h2: a      <= a + m;      // ADD n
-                        4'h3: a      <= a - m;      // SUB n
-                        4'h4: mem[n] <= a;          // STA n
+                        4'h1: a      <= m;          // LDA [n]
+                        4'h2: a      <= a + m;      // ADD [n]
+                        4'h3: a      <= a - m;      // SUB [n]
+                        4'h4: mem[n] <= a;          // STA [n]
                         4'h5: begin a <= b_now; b <= btn; end  // BTN: read, clear
                         4'h6: pc     <= n;          // JMP n
                         4'h7: if (a == 0) pc <= n;  // JZ n

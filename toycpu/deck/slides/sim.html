@@ -1,10 +1,10 @@
 <section id="sim" class="dark"><p class="eyebrow">Part 4 · Simulation · toycpu/toycpu_tb.v</p><h2>Run it: the simulator agrees</h2><div class="pair"><pre class="term"><span class="pr">$</span> iverilog -o toycpu_tb.vvp toycpu_tb.v toycpu.v
 <span class="pr">$</span> vvp -n toycpu_tb.vvp
 program countdown.hex
-   0: 1e  LDA 14   A=  5
+   0: 1e  LDA [14] A=  5
    1: 80  DSP      A=  5   <span class="out">-&gt; display</span>
    2: 75  JZ   5   A=  5
-   3: 3f  SUB 15   A=  4
+   3: 3f  SUB [15] A=  4
    4: 61  JMP  1   A=  4
 <span class="dim">   … 16 more lines …</span>
    1: 80  DSP      A=  0   <span class="out">-&gt; display</span>

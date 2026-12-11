@@ -2,10 +2,10 @@
   execute &lt;= 0;
   <span class="k">case</span> (op)
     <span class="hx">4'h0</span>: halted &lt;= 1;          <span class="c">// HLT</span>
-    <span class="hx">4'h1</span>: a      &lt;= m;          <span class="c">// LDA n</span>
-    <span class="hx">4'h2</span>: a      &lt;= a + m;      <span class="c">// ADD n</span>
-    <span class="hx">4'h3</span>: a      &lt;= a - m;      <span class="c">// SUB n</span>
-    <span class="hx">4'h4</span>: mem[n] &lt;= a;          <span class="c">// STA n</span>
+    <span class="hx">4'h1</span>: a      &lt;= m;          <span class="c">// LDA [n]</span>
+    <span class="hx">4'h2</span>: a      &lt;= a + m;      <span class="c">// ADD [n]</span>
+    <span class="hx">4'h3</span>: a      &lt;= a - m;      <span class="c">// SUB [n]</span>
+    <span class="hx">4'h4</span>: mem[n] &lt;= a;          <span class="c">// STA [n]</span>
     <span class="hx">4'h5</span>: <span class="k">begin</span> a &lt;= b_now; b &lt;= btn; <span class="k">end</span>  <span class="c">// BTN: read, clear</span>
     <span class="hx">4'h6</span>: pc     &lt;= n;          <span class="c">// JMP n</span>
     <span class="hx">4'h7</span>: <span class="k">if</span> (a == 0) pc &lt;= n;  <span class="c">// JZ n</span>

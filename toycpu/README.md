@@ -4,17 +4,17 @@ The CPU designed in the slide deck *Build a toy CPU from scratch*: one
 accumulator, a 4-bit program counter, 16 bytes of memory, nine instructions,
 two buttons and a two-digit hex display. Each instruction is one byte, a 4-bit opcode and a 4-bit operand.
 
-| Op | Name  | Effect                 |
-|----|-------|------------------------|
-| 0  | HLT   | stop                   |
-| 1  | LDA n | A = mem[n]             |
-| 2  | ADD n | A = A + mem[n]         |
-| 3  | SUB n | A = A − mem[n]         |
-| 4  | STA n | mem[n] = A             |
-| 5  | BTN   | A = B, then B = 0      |
-| 6  | JMP n | PC = n                 |
-| 7  | JZ n  | if A == 0 then PC = n  |
-| 8  | DSP   | display = A, in hex    |
+| Op | Name    | Effect                 |
+|----|---------|------------------------|
+| 0  | HLT     | stop                   |
+| 1  | LDA [n] | A = mem[n]             |
+| 2  | ADD [n] | A = A + mem[n]         |
+| 3  | SUB [n] | A = A − mem[n]         |
+| 4  | STA [n] | mem[n] = A             |
+| 5  | BTN     | A = B, then B = 0      |
+| 6  | JMP n   | PC = n                 |
+| 7  | JZ n    | if A == 0 then PC = n  |
+| 8  | DSP     | display = A, in hex    |
 
 B is two latches, one per button: a press sets its latch at any time, and
 BTN reads both and clears them on the same clock tick, so no press is lost.

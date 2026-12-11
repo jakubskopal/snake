@@ -2,10 +2,10 @@
 // Hand-assembled: high nibble = opcode, low nibble = operand.
 // Loaded into the CPU's 16-byte memory with $readmemh.
 @0
-1E  // 0: LDA 14    A = 5
+1E  // 0: LDA [14]  A = 5
 80  // 1: DSP       show A
-75  // 2: JZ  5      if A == 0, go to 5
-3F  // 3: SUB 15    A = A - 1
+75  // 2: JZ  5     if A == 0, go to 5
+3F  // 3: SUB [15]  A = A - 1
 61  // 4: JMP 1     go round again
 00  // 5: HLT
 @E
