@@ -33,7 +33,8 @@ execute.
 - `add.hex`: adds 7 and 35, stores the sum with `STA`, shows `2A`.
 - `buttons.hex`: waits for a button press and shows which: 01, 02 or 03.
 - `emu.ts`: the same CPU as a TypeScript interpreter loop.
-- `datapath-control.svg`: the datapath with all eleven control lines drawn in; open it in a browser and zoom.
+- `deck/project/datapath-control.svg`: the datapath with all eleven control lines drawn in; open it in a browser and zoom. Click a box to open `deck/project/modules/<name>.svg`, a gate-level page for that module.
+- `tools/modules.py` (with `tools/modlib.py`): generates the module SVGs; `python3 toycpu/tools/modules.py [name...]`.
 
 ## Run it
 

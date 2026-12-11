@@ -1,0 +1,332 @@
+"""Primitives for the toy CPU module diagrams: gates, latches, chips, text."""
+import html
+
+BG = '#12161F'; BOX = '#1E2534'; INK = '#F4F1EA'; TXT = '#C9D1DE'; DIM = '#9AA4B5'
+AMB = '#F2A93B'; TEAL = '#4FB3A9'; PINK = '#E879A6'; BLUE = '#6CB6FF'; GREEN = '#7BD88F'
+MONO = 'JetBrains Mono, Courier New, monospace'
+SANS = 'Inter, Arial, sans-serif'
+HEAD = 'Space Grotesk, Arial, sans-serif'
+
+PINS = {'74x161': 14, '74x157': 14, '74x189': 14, '74x283': 14, 'DM9368': 14, '74x04': 12, '74x86': 12,
+        '74x74': 12, '74x00': 12, '74x08': 12, '74x02': 12, '74x21': 12, '74x377': 18, '74x244': 18,
+        '74x154': 22, '555': 6}
+
+
+MN = {'74x00': 'NAND', '74x02': 'NOR', '74x04': 'NOT', '74x08': 'AND', '74x21': 'AND-4', '74x86': 'XOR',
+      '74x74': 'D flip-flop', '74x154': '4→16 decoder', '74x157': '2→1 mux', '74x161': 'counter',
+      '74x189': '16×4 RAM', '74x244': 'buffer', '74x283': 'adder', '74x377': 'register',
+      'DM9368': 'hex display latch', '555': 'timer'}
+WJ = '\u2060'   # marks a chip name that already carries its mnemonic
+
+
+def add_mnemonics(svg):
+    import re
+    pat = re.compile(r'\b(74x\d+|DM9368)\b(?!' + WJ + ')')
+
+    def fix(m):
+        inner = pat.sub(lambda k: f'{k.group(1)} ({MN[k.group(1)]})', m.group(1))
+        return '>' + inner + '<'
+    return re.sub(r'>([^<>]+)<', fix, svg).replace(WJ, '')
+
+
+def wmark(x, y, n, color=AMB, side='up'):
+    """Bus width: a short slash across the wire at (x, y) and its width."""
+    ty = y - 14 if side == 'up' else y + 30
+    return (f'<path d="M{x - 7:g} {y + 9:g}L{x + 7:g} {y - 9:g}" stroke="{color}" stroke-width="3"/>'
+            + f'<text x="{x + 9:g}" y="{ty:g}" font-family="{MONO}" font-size="20" font-weight="700" fill="{color}">{n}</text>')
+
+
+def esc(t):
+    return html.escape(t, quote=False)
+
+
+def text(x, y, t, size=22, fill=TXT, font=SANS, anchor='start', weight=None, extra=''):
+    w = f' font-weight="{weight}"' if weight else ''
+    return (f'<text x="{x:g}" y="{y:g}" font-family="{font}" font-size="{size}" fill="{fill}" '
+            f'text-anchor="{anchor}"{w}{extra}>{t}</text>')
+
+
+def ov(t):
+    """Overbar (active-low name)."""
+    return f'<tspan text-decoration="overline">{t}</tspan>'
+
+
+def mono(x, y, t, size=20, fill=TXT, anchor='start', weight=None):
+    return text(x, y, t, size, fill, MONO, anchor, weight)
+
+
+def wire(d, color=DIM, w=2.5, arrow=False, dash=None):
+    m = ' marker-end="url(#a-%s)"' % color[1:] if arrow else ''
+    da = f' stroke-dasharray="{dash}"' if dash else ''
+    return f'<path d="{d}" fill="none" stroke="{color}" stroke-width="{w}"{da}{m}/>'
+
+
+def dot(x, y, color=DIM, r=5):
+    return f'<circle cx="{x:g}" cy="{y:g}" r="{r}" fill="{color}"/>'
+
+
+def bubble(x, y, color=TXT):
+    return f'<circle cx="{x + 6:g}" cy="{y:g}" r="6" fill="{BOX}" stroke="{color}" stroke-width="2.5"/>'
+
+
+# ---------------------------------------------------------------- gates
+# Each gate takes its left-middle point (x, y) and returns (svg, inputs, output).
+# inputs: list of (x, y) where input wires should end; output: (x, y).
+
+def _ins(x, y, n, h):
+    if n == 1:
+        return [(x, y)]
+    step = (2 * h - 16) / (n - 1)
+    return [(x, y - h + 8 + i * step) for i in range(n)]
+
+
+def g_and(x, y, n=2, neg=False, color=TXT, label=None):
+    h = 22 if n <= 2 else 11 * n
+    w = 30
+    s = (f'<path d="M{x:g} {y - h:g}h{w}a{h} {h} 0 0 1 0 {2 * h}h{-w}z" fill="{BOX}" '
+         f'stroke="{color}" stroke-width="2.5"/>')
+    ox = x + w + h
+    if neg:
+        s += bubble(ox, y, color); ox += 12
+    if label:
+        s += mono(x + 6, y + 6, label, 15, DIM)
+    return s, _ins(x, y, n, h), (ox, y)
+
+
+def g_nand(x, y, n=2, **k):
+    return g_and(x, y, n, neg=True, **k)
+
+
+def g_or(x, y, n=2, neg=False, xor=False, color=TXT, label=None):
+    h = 22 if n <= 2 else 11 * n
+    s = ''
+    if xor:
+        s += f'<path d="M{x - 8:g} {y - h:g}Q{x + 8:g} {y:g} {x - 8:g} {y + h:g}" fill="none" stroke="{color}" stroke-width="2.5"/>'
+    s += (f'<path d="M{x:g} {y - h:g}Q{x + 16:g} {y:g} {x:g} {y + h:g}Q{x + 38:g} {y + h:g} {x + 58:g} {y:g}'
+          f'Q{x + 38:g} {y - h:g} {x:g} {y - h:g}z" fill="{BOX}" stroke="{color}" stroke-width="2.5"/>')
+    ox = x + 58
+    if neg:
+        s += bubble(ox, y, color); ox += 12
+    ins = [(px + (6 if n <= 2 else 9) - (8 if xor else 0), py) for px, py in _ins(x, y, n, h)]
+    # input ends sit on the curved back; extend stubs so wires meet it
+    return s, ins, (ox, y)
+
+
+def g_nor(x, y, n=2, **k):
+    return g_or(x, y, n, neg=True, **k)
+
+
+def g_xor(x, y, **k):
+    return g_or(x, y, 2, xor=True, **k)
+
+
+def g_not(x, y, color=TXT):
+    s = f'<path d="M{x:g} {y - 18:g}L{x + 34:g} {y:g}L{x:g} {y + 18:g}z" fill="{BOX}" stroke="{color}" stroke-width="2.5"/>'
+    s += bubble(x + 34, y, color)
+    return s, [(x, y)], (x + 46, y)
+
+
+def g_buf(x, y, en=None, en_low=True, invert=False, color=TXT, en_color=PINK):
+    """Tri-state buffer; enable enters from the top. Returns (svg, in, out, enable_pin)."""
+    s = f'<path d="M{x:g} {y - 18:g}L{x + 34:g} {y:g}L{x:g} {y + 18:g}z" fill="{BOX}" stroke="{color}" stroke-width="2.5"/>'
+    ox = x + 34
+    if invert:
+        s += bubble(ox, y, color); ox += 12
+    ep = (x + 17, y - 9)
+    if en_low:
+        s += f'<circle cx="{x + 17:g}" cy="{y - 15:g}" r="5" fill="{BOX}" stroke="{color}" stroke-width="2.5"/>'
+        ep = (x + 17, y - 20)
+    return s, [(x, y)], (ox, y), ep
+
+
+# ---------------------------------------------------------------- blocks
+
+def box(x, y, w, h, title=None, sub=None, color=TXT, fill=BOX, tsize=22, rx=8, dash=None):
+    da = f' stroke-dasharray="{dash}"' if dash else ''
+    s = f'<rect x="{x:g}" y="{y:g}" width="{w:g}" height="{h:g}" rx="{rx}" fill="{fill}" stroke="{color}" stroke-width="2.5"{da}/>'
+    if title:
+        s += text(x + w / 2, y + (h / 2 + 8 if not sub else h / 2 - 4), title, tsize, INK, HEAD, 'middle', 700)
+    if sub:
+        s += mono(x + w / 2, y + h / 2 + 22, sub, 17, DIM, 'middle')
+    return s
+
+
+def chip_icon(x, y):
+    o = [f'<rect x="{x + 3:g}" y="{y:g}" width="12" height="22" rx="2" fill="{BG}" stroke="{DIM}" stroke-width="2"/>',
+         f'<path d="M{x + 6.5:g} {y:g}a2.5 2.5 0 0 0 5 0" fill="none" stroke="{DIM}" stroke-width="2"/>']
+    for k in range(4):
+        py = y + 4.5 + k * 4.5
+        o.append(f'<path d="M{x:g} {py:g}H{x + 3:g}M{x + 15:g} {py:g}H{x + 18:g}" stroke="{DIM}" stroke-width="2"/>')
+    return ''.join(o)
+
+
+def chip_label(x, y, name, prefix='', color=TXT):
+    """'2 × ▯14 74x189' starting at x, baseline y."""
+    s = ''
+    if prefix:
+        s += mono(x, y, prefix, 20, color); x += len(prefix) * 12
+    s += chip_icon(x, y - 17)
+    s += mono(x + 20, y + 5, str(PINS[name]), 15, TEAL, weight=700)
+    x += 20 + 10 * len(str(PINS[name])) + 4
+    s += mono(x, y, name + WJ, 20, color)
+    s += mono(x + 12 * len(name) + 10, y, MN[name], 18, DIM)
+    return s
+
+
+def chip(x, y, w, h, name, note='', color=AMB):
+    """Dashed outline around the gates that live inside one chip, with its name."""
+    s = f'<rect x="{x:g}" y="{y:g}" width="{w:g}" height="{h:g}" rx="12" fill="none" stroke="{color}" stroke-width="2" stroke-dasharray="10 6"/>'
+    s += f'<rect x="{x + 10:g}" y="{y - 14:g}" width="{40 + 12 * (len(name) + len(note.strip())) + 11 * len(MN[name]) + 60:g}" height="28" fill="{BG}"/>'
+    s += chip_label(x + 18, y + 7, name)
+    if note:
+        s += mono(x + 18 + 24 + 10 * len(str(PINS[name])) + 12 * len(name) + 10 + 11 * len(MN[name]) + 14, y + 7, note.strip(), 18, DIM)
+    return s
+
+
+def sr_latch(x, y, kind='nor', color=TXT):
+    """Cross-coupled latch. Inputs S (top) and R (bottom) on the left at x; Q, Q̄ on the right.
+    Returns svg, {'S':(x,y), 'R':(x,y), 'Q':(x,y), 'Qn':(x,y)}."""
+    g = g_nor if kind == 'nor' else g_nand
+    top, ti, to = g(x + 40, y, 2, color=color)
+    bot, bi, bo = g(x + 40, y + 90, 2, color=color)
+    s = top + bot
+    # NOR latch: S goes into the gate that makes Q̄ (top), R into the gate that makes Q (bottom)
+    s += wire(f'M{x:g} {ti[0][1]:g}H{ti[0][0]:g}', color)
+    s += wire(f'M{x:g} {bi[1][1]:g}H{bi[1][0]:g}', color)
+    # cross coupling
+    s += wire(f'M{to[0]:g} {to[1]:g}H{to[0] + 18:g}V{y + 40:g}L{x + 22:g} {y + 52:g}V{bi[0][1]:g}H{bi[0][0]:g}', color)
+    s += wire(f'M{bo[0]:g} {bo[1]:g}H{bo[0] + 30:g}V{y + 52:g}L{x + 30:g} {y + 38:g}V{ti[1][1]:g}H{ti[1][0]:g}', color)
+    s += dot(to[0] + 18, to[1], color, 4) + dot(bo[0] + 30, bo[1], color, 4)
+    return s, {'S': (x, ti[0][1]), 'R': (x, bi[1][1]), 'Qn': (to[0] + 18, to[1]), 'Q': (bo[0] + 30, bo[1])}
+
+
+def dff(x, y, w=130, h=130, pins=('D',), outs=('Q',), pre=False, clr=False, clk=True, color=TXT, title=None):
+    """D flip-flop box. Returns svg and pin dict."""
+    s = box(x, y, w, h, color=color)
+    p = {}
+    n = len(pins)
+    for i, name in enumerate(pins):
+        py = y + h * (i + 1) / (n + (2 if clk else 1))
+        s += mono(x + 10, py + 7, name, 18, TXT)
+        p[name] = (x, py)
+    if clk:
+        cy = y + h - 30
+        s += f'<path d="M{x:g} {cy - 10:g}L{x + 14:g} {cy:g}L{x:g} {cy + 10:g}" fill="none" stroke="{TXT}" stroke-width="2"/>'
+        p['CLK'] = (x, cy)
+    for i, name in enumerate(outs):
+        py = y + h * (i + 1) / (len(outs) + 1)
+        lab = ov('Q') if name == 'Qn' else name
+        s += text(x + w - 12, py + 7, lab, 18, TXT, MONO, 'end')
+        p[name] = (x + w, py)
+    if pre:
+        s += text(x + w / 2, y + 22, ov('PRE'), 16, TXT, MONO, 'middle'); p['PRE'] = (x + w / 2, y)
+    if clr:
+        s += text(x + w / 2, y + h - 8, ov('CLR'), 16, TXT, MONO, 'middle'); p['CLR'] = (x + w / 2, y + h)
+    if title:
+        s += mono(x + w / 2, y - 10, title, 18, DIM, 'middle')
+    return s, p
+
+
+def mux2(x, y, color=TXT, h=110, w=60, labels=('0', '1'), sel_top=False):
+    """2:1 multiplexer trapezoid. Returns svg, in0, in1, sel (bottom), out."""
+    s = (f'<path d="M{x:g} {y:g}L{x + w:g} {y + 22:g}V{y + h - 22:g}L{x:g} {y + h:g}z" fill="{BOX}" '
+         f'stroke="{color}" stroke-width="2.5"/>')
+    s += mono(x + 10, y + 34, labels[0], 18, DIM) + mono(x + 10, y + h - 20, labels[1], 18, DIM)
+    sel = (x + w / 2, y + 11) if sel_top else (x + w / 2, y + h - 11)
+    return s, (x, y + 28), (x, y + h - 26), sel, (x + w, y + h / 2)
+
+
+def para(x, y, t, width=46, size=22, fill=TXT, lh=1.4, font=SANS):
+    """Simple word-wrapped paragraph; **bold** spans in INK. Returns svg, next y."""
+    words = t.split(' ')
+    lines, cur = [], ''
+    plain = lambda s: s.replace('**', '').replace('~', '').replace(WJ, '')
+    for wd in words:
+        cand = (cur + ' ' + wd).strip()
+        if len(plain(cand)) > width and cur:
+            lines.append(cur); cur = wd
+        else:
+            cur = cand
+    if cur:
+        lines.append(cur)
+    out = []
+    bold = False
+    for i, ln in enumerate(lines):
+        parts = ln.split('**')
+        spans = ''
+        for j, part in enumerate(parts):
+            if j > 0:
+                bold = not bold
+            part = esc(part)
+            # ~X~ → overbar
+            segs = part.split('~')
+            pt = ''.join(ov(sg) if k % 2 else sg for k, sg in enumerate(segs))
+            spans += f'<tspan font-weight="700" fill="{INK}">{pt}</tspan>' if bold else pt
+        out.append(f'<text x="{x:g}" y="{y + i * size * lh:g}" font-family="{font}" font-size="{size}" fill="{fill}">{spans}</text>')
+    return ''.join(out), y + len(lines) * size * lh
+
+
+def defs():
+    m = ''
+    for c in (DIM, PINK, BLUE, AMB, TEAL, GREEN, TXT):
+        m += (f'<marker id="a-{c[1:]}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" '
+              f'orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="{c}"/></marker>')
+    return f'<defs>{m}</defs>'
+
+
+def page(title, chips_line, sub, body, notes, W=1920, H=1080, notes_x=1340):
+    """Whole SVG: header, diagram body, notes column, back link."""
+    s = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}">',
+         f'<rect width="{W}" height="{H}" fill="{BG}"/>', defs(),
+         text(60, 72, esc(title), 44, INK, HEAD, weight=700)]
+    x = 60
+    for item in chips_line:  # list of (prefix, name) or plain strings
+        if isinstance(item, str):
+            s.append(mono(x + 8, 112, esc(item.strip()), 20, DIM)); x += 12 * len(item.strip()) + 16
+        else:
+            pre, name = item
+            s.append(chip_label(x, 112, name, pre)); x += 12 * len(pre) + 24 + 10 * len(str(PINS[name])) + 12 * len(name) + 10 + 11 * len(MN[name]) + 8
+    s.append(text(60, 148, esc(sub), 22, DIM))
+    s.append('<a href="../datapath-control.svg">' + text(W - 60, 72, '← whole CPU', 24, PINK, SANS, 'end', 700) + '</a>')
+    s.append(body)
+    y = 200
+    for t in notes:
+        if t.startswith('#'):
+            s.append(text(notes_x, y, esc(t[1:].strip()), 26, INK, HEAD, weight=700)); y += 40
+            continue
+        import re as _re
+        t = _re.sub(r'\b(74x\d+|DM9368)\b', lambda k: f'{k.group(1)}{WJ} ({MN[k.group(1)]})', t)
+        frag, y = para(notes_x, y, t, width=int((W - 60 - notes_x) / 11.2))
+        s.append(frag); y += 14
+    s.append('</svg>')
+    return add_mnemonics(''.join(s)), y
+
+
+def num(x, y, n, color=PINK):
+    return (f'<circle cx="{x:g}" cy="{y:g}" r="14" fill="{color}"/>'
+            + text(x, y + 6, str(n), 17, BG, SANS, 'middle', 700))
+
+
+def label_in(x, y, t, color=TXT, size=18, gap=8):
+    """Net label ending at (x,y) with a short stub: 't ──▶' ."""
+    return wire(f'M{x - 26} {y}H{x}', color) + text(x - 26 - gap, y + 6, t, size, color, MONO, 'end', 700)
+
+
+def comparator(x, y, color=TXT):
+    """Op-amp style comparator: + input top, − input bottom, output right."""
+    s = f'<path d="M{x:g} {y - 40:g}L{x + 70:g} {y:g}L{x:g} {y + 40:g}z" fill="{BOX}" stroke="{color}" stroke-width="2.5"/>'
+    s += mono(x + 6, y - 14, '+', 20, color) + mono(x + 6, y + 26, '−', 20, color)
+    return s, (x, y - 20), (x, y + 20), (x + 70, y)
+
+
+def resistor(x, y, horizontal=False, label=None, color=TXT):
+    if horizontal:
+        d = f'M{x} {y}h10' + ''.join(f'l5 {-8 if i % 2 == 0 else 8}' for i in range(0)) + \
+            f'l4 -8l8 16l8 -16l8 16l8 -16l4 8h10'
+        s = wire(d, color)
+        if label: s += mono(x + 30, y - 14, label, 16, DIM, 'middle')
+        return s, (x, y), (x + 60, y)
+    d = f'M{x} {y}v10l-8 4l16 8l-16 8l16 8l-16 8l8 4v10'
+    s = wire(d, color)
+    if label: s += mono(x + 14, y + 34, label, 16, DIM)
+    return s, (x, y), (x, y + 60)
