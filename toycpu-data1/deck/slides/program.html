@@ -1,4 +1,4 @@
-<section id="program"><p class="eyebrow">Part 2 · Machine code · countdown.hex</p><h2>A program, assembled by hand</h2><div class="pair"><div><p class="label">Address · Machine code · Assembly</p><pre class="code prog"><span class="c">0</span>  <span class="hx">1E</span>  loop:  LDA [E]    <span class="c">; a = count</span>
+<section id="program"><p class="eyebrow">Part 2 · Machine code · countdown.hex · <a class="xlink alt" href="https://jakubskopal.github.io/snake/toycpu/deck/#7" target="_blank" rel="noopener" title="The same slide in the other variant">⇄ with DEC ↗</a></p><h2>A program, assembled by hand</h2><div class="pair"><div><p class="label">Address · Machine code · Assembly</p><pre class="code prog"><span class="c">0</span>  <span class="hx">1E</span>  loop:  LDA [E]    <span class="c">; a = count</span>
 <span class="c">1</span>  <span class="hx">80</span>         DSP        <span class="c">; show it</span>
 <span class="c">2</span>  <span class="hx">7F</span>         JZ  F      <span class="c">; 0? F holds 01: HLT</span>
 <span class="c">3</span>  <span class="hx">3F</span>         SUB [F]    <span class="c">; a = a - 1</span>
