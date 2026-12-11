@@ -351,6 +351,8 @@ def adder():
     gs, is_, os_ = g_xor(560, 660); b.append(gs)
     b.append(wire(f'M{op[0]} {op[1]}H{is_[0][0]}'.replace(f'H{is_[0][0]}', f'H520V{is_[0][1]}H{is_[0][0]}')))
     b.append(wire('M40 830H500V' + str(is_[1][1]) + 'H' + str(is_[1][0])) + mono(40, 820, 'carry in', 18, TXT))
+    b.append(mono(40, 856, 'bit 0: wire 12' if DEC else 'bit 0: SUB', 15, PINK)
+             + mono(40, 878, 'else: bit i−1’s carry out', 15, DIM))
     b.append(wire(f'M{os_[0]} 660H1000', DIM, arrow=True) + mono(1010, 666, 'sum i', 20, INK, weight=700))
     gab, iab, oab = g_and(560, 760); b.append(gab)
     b.append(wire(f'M310 600V{iab[0][1]}H{iab[0][0]}'.replace('M310 600', 'M330 600').replace('V', 'V', 1)) + dot(330, 600))
