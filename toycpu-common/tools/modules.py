@@ -726,6 +726,33 @@ def control():
     else:
         b.append(label_in(X + 30, 990, ov('DSP')) + out_num(X + 30, 990, 1000, 9, 'display ' + ov('LE')))
         b.append(label_in(X + 30, 1040, ov('BTN')) + out_num(X + 30, 1040, 1000, 11, 'B, 74x244'))
+    # the same in Boolean algebra, one line per output
+    import re
+    def eq(t):
+        return re.sub(r'~([^~]+)~', lambda m: ov(m.group(1)), html.escape(t, quote=False))
+    lines = [(None, '~clk~ = ¬(~halted~ · 555),  clk = ¬~clk~', 'the 555 passes only while not halted'),
+             (2, 'PC ~LOAD~ = ~JMP~ · ¬(¬~JZ~ · Z)', 'PC loads on JMP + JZ · Z'),
+             *([(4, 'RAM ~CS~ = ¬(~BTN~ · ~DEC~)', '= BTN + DEC: RAM off')] if DEC else [(4, 'RAM ~CS~ = ¬~BTN~', '= BTN: RAM off')]),
+             (5, 'RAM ~WE~ = ¬(¬~STA~ · ~clk~)', 'writes on STA while clk is low'),
+             *([(10, 'INV = ¬(~SUB~ · ~DEC~ · 1)', '= SUB + DEC'),
+                (12, 'carry in = ¬~SUB~', '= SUB'),
+                (7, 'A mux S = ¬(~ADD~ · ~SUB~ · ~DEC~)', '= ADD + SUB + DEC'),
+                (8, 'A ~E~ = ¬⑦ · ~LDA~ · ~BTN~', 'A loads on LDA + ADD + SUB + DEC + BTN')]
+               if DEC else
+               [(10, 'SUB = ¬~SUB~', '= SUB'),
+                (7, 'A mux S = ¬(~ADD~ · ~SUB~)', '= ADD + SUB'),
+                (8, 'A ~E~ = (~LDA~ · ~ADD~) · (~SUB~ · ~BTN~)', 'A loads on LDA + ADD + SUB + BTN')]),
+             (9, 'display ~LE~ = ~DSP~', 'a plain wire'),
+             (11, 'B, 74x244 = ~BTN~', 'a plain wire')]
+    y0 = 1170 if DEC else 1110
+    b.append(text(60, y0, 'The same in Boolean algebra', 26, INK, HEAD, weight=700))
+    b.append(text(60, y0 + 36, 'A bar marks an active-low wire; ¬ is NOT, · AND, + OR. A name without a bar means that instruction is running: ADD = ¬' + ov('ADD') + '.', 18, DIM))
+    for k, (n, t, c) in enumerate(lines):
+        y = y0 + 84 + k * 36
+        if n:
+            b.append(num(74, y - 6, n))
+        b.append(text(100, y, eq(t), 19, TXT, MONO) + text(640, y, eq(c), 19, DIM, MONO))
+    H = y0 + 84 + len(lines) * 36 + 10
     notes = ['# How it works',
              '**Phase.** One flip-flop of the 74x74 feeds its ~Q~ back to D, so it flips every tick: FETCH, EXECUTE, FETCH… Q is EXECUTE (① ⑥), ~Q~ is FETCH (③).',
              '**Halt.** The other is set at once by ~HLT~ on ~PRE~. Its ~Q~ goes low, the NAND stops passing the 555, and the clock stops. ~reset~ clears both.',
@@ -738,10 +765,10 @@ def control():
                if DEC else ['Used: 4 NAND, 4 AND, 5 of the 6 NOT gates.'])]
     if DEC:
         return page('Control', [('', '74x74'), ' + ', ('', '74x154'), ' + ', ('', '74x00'), ' + ', ('', '74x10'), ' + ', ('', '74x08'), ' + ', ('', '74x04')],
-                    'Two flip-flops, a decoder and a handful of gates: the CPU’s conductor.', ''.join(b), notes, H=1160)
+                    'Two flip-flops, a decoder and a handful of gates: the CPU’s conductor.', ''.join(b), notes, H=H)
     else:
         return page('Control', [('', '74x74'), ' + ', ('', '74x154'), ' + ', ('', '74x00'), ' + ', ('', '74x08'), ' + ', ('', '74x04')],
-                    'Two flip-flops, a decoder and a handful of gates: the CPU’s conductor.', ''.join(b), notes)
+                    'Two flip-flops, a decoder and a handful of gates: the CPU’s conductor.', ''.join(b), notes, H=H)
 
 
 if __name__ == '__main__':
