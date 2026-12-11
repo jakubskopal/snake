@@ -41,7 +41,18 @@
   #pad { display: grid; grid-template-columns: repeat(3, 52px); gap: 6px; }
   #pad button { padding: 12px 0; }
   .help { color: var(--dim); font-size: 13px; text-align: center; max-width: 640px; }
-  .help a { color: #4FB3A9; }
+  #talks { width: 640px; max-width: 100%; margin-top: 20px; }
+  #talks h2 { font-size: 16px; font-weight: 600; margin: 0 0 10px; color: var(--dim);
+    text-transform: uppercase; letter-spacing: .08em; text-align: center; }
+  .talks { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+  .talk { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center;
+    padding: 20px 16px; border: 2px solid #F2A93B; border-radius: 12px; background: #1a1d24;
+    color: var(--fg); text-decoration: none; transition: background .15s, transform .15s; }
+  .talk:hover, .talk:focus-visible { background: #242833; transform: translateY(-2px); }
+  .talk-icon { width: 96px; height: 96px; }
+  .talk-text { display: flex; flex-direction: column; gap: 6px; }
+  .talk-title { font-size: 18px; font-weight: 700; color: #F2A93B; }
+  .talk-desc { font-size: 13px; color: var(--dim); }
   kbd { background: var(--btn); border: 1px solid #444; border-radius: 4px; padding: 0 5px; }
 </style>
 </head>
@@ -73,10 +84,28 @@
   yourself halts the machine — press <b>Restart</b> to reboot it.
 </p>
 
-<p class="help">
-  How does it work? <a href="deck/">Slides: what is a CPU, and how this game
-  runs on the 8086</a>
-</p>
+<!-- Presentations about how this works. Add one <a class="talk"> per deck;
+     the grid fits two or three side by side and stacks them on phones. -->
+<section id="talks" aria-labelledby="talks-h">
+  <h2 id="talks-h">Presentations</h2>
+  <div class="talks">
+    <a class="talk" href="deck/">
+      <svg class="talk-icon" viewBox="0 0 64 64" aria-hidden="true">
+        <rect x="4" y="8" width="56" height="36" rx="4" fill="#1E2534" stroke="#F2A93B" stroke-width="3"/>
+        <rect x="11" y="15" width="24" height="4" rx="2" fill="#F2A93B"/>
+        <rect x="11" y="24" width="34" height="3" rx="1.5" fill="#9AA4B5"/>
+        <rect x="11" y="31" width="28" height="3" rx="1.5" fill="#9AA4B5"/>
+        <rect x="44" y="28" width="9" height="10" rx="1" fill="#4FB3A9"/>
+        <path d="M32 44v8M24 58l8-6 8 6" stroke="#F2A93B" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span class="talk-text">
+        <span class="talk-title">What is a CPU? The 8086</span>
+        <span class="talk-desc">Assembly for TypeScript, Dart, Kotlin and Java
+        people, using this game's source as the examples.</span>
+      </span>
+    </a>
+  </div>
+</section>
 
 <script>
 "use strict";
