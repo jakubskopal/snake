@@ -34,7 +34,7 @@ execute.
 - `buttons.hex`: waits for a button press and shows which: 01, 02 or 03.
 - `emu.ts`: the same CPU as a TypeScript interpreter loop.
 - `deck/project/datapath-control.svg`: the datapath with all eleven control lines drawn in; open it in a browser and zoom. Click a box to open `deck/project/modules/<name>.svg`, a gate-level page for that module.
-- `tools/modules.py` (with `tools/modlib.py`): generates the module SVGs; `python3 toycpu/tools/modules.py [name...]`.
+- `tools/modules.py` and `tools/gates.py` (both use `tools/modlib.py`): generate the module SVGs and, under `modules/gates/`, a CMOS transistor-level page per gate type; gate symbols in the module pages link there.
 
 ## Run it
 

@@ -73,6 +73,15 @@ def bubble(x, y, color=TXT):
 # Each gate takes its left-middle point (x, y) and returns (svg, inputs, output).
 # inputs: list of (x, y) where input wires should end; output: (x, y).
 
+LINK = {'prefix': 'gates/'}   # where gate symbols link to; '' on the gate pages themselves
+
+
+def glink(kind, svg):
+    if LINK['prefix'] is None:
+        return svg
+    return f'<a class="gl" href="{LINK["prefix"]}{kind}.svg"><title>Inside a {kind.upper()} gate</title>{svg}</a>'
+
+
 def _ins(x, y, n, h):
     if n == 1:
         return [(x, y)]
@@ -90,7 +99,8 @@ def g_and(x, y, n=2, neg=False, color=TXT, label=None):
         s += bubble(ox, y, color); ox += 12
     if label:
         s += mono(x + 6, y + 6, label, 15, DIM)
-    return s, _ins(x, y, n, h), (ox, y)
+    kind = ('nand' if neg else 'and') + ('4' if n == 4 else '')
+    return glink(kind, s), _ins(x, y, n, h), (ox, y)
 
 
 def g_nand(x, y, n=2, **k):
@@ -109,7 +119,8 @@ def g_or(x, y, n=2, neg=False, xor=False, color=TXT, label=None):
         s += bubble(ox, y, color); ox += 12
     ins = [(px + (6 if n <= 2 else 9) - (8 if xor else 0), py) for px, py in _ins(x, y, n, h)]
     # input ends sit on the curved back; extend stubs so wires meet it
-    return s, ins, (ox, y)
+    kind = 'xor' if xor else ('nor' if neg else 'or')
+    return glink(kind, s), ins, (ox, y)
 
 
 def g_nor(x, y, n=2, **k):
@@ -123,7 +134,7 @@ def g_xor(x, y, **k):
 def g_not(x, y, color=TXT):
     s = f'<path d="M{x:g} {y - 18:g}L{x + 34:g} {y:g}L{x:g} {y + 18:g}z" fill="{BOX}" stroke="{color}" stroke-width="2.5"/>'
     s += bubble(x + 34, y, color)
-    return s, [(x, y)], (x + 46, y)
+    return glink('not', s), [(x, y)], (x + 46, y)
 
 
 def g_buf(x, y, en=None, en_low=True, invert=False, color=TXT, en_color=PINK):
@@ -136,7 +147,7 @@ def g_buf(x, y, en=None, en_low=True, invert=False, color=TXT, en_color=PINK):
     if en_low:
         s += f'<circle cx="{x + 17:g}" cy="{y - 15:g}" r="5" fill="{BOX}" stroke="{color}" stroke-width="2.5"/>'
         ep = (x + 17, y - 20)
-    return s, [(x, y)], (ox, y), ep
+    return glink('buffer', s), [(x, y)], (ox, y), ep
 
 
 # ---------------------------------------------------------------- blocks
@@ -274,7 +285,7 @@ def defs():
     return f'<defs>{m}</defs>'
 
 
-def page(title, chips_line, sub, body, notes, W=1920, H=1080, notes_x=1340):
+def page(title, chips_line, sub, body, notes, W=1920, H=1080, notes_x=1340, back=('../datapath-control.svg', '← whole CPU')):
     """Whole SVG: header, diagram body, notes column, back link."""
     s = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}">',
          f'<rect width="{W}" height="{H}" fill="{BG}"/>', defs(),
@@ -287,7 +298,8 @@ def page(title, chips_line, sub, body, notes, W=1920, H=1080, notes_x=1340):
             pre, name = item
             s.append(chip_label(x, 112, name, pre)); x += 12 * len(pre) + 24 + 10 * len(str(PINS[name])) + 12 * len(name) + 10 + 11 * len(MN[name]) + 8
     s.append(text(60, 148, esc(sub), 22, DIM))
-    s.append('<a href="../datapath-control.svg">' + text(W - 60, 72, '← whole CPU', 24, PINK, SANS, 'end', 700) + '</a>')
+    s.append(f'<style>a.gl{{cursor:pointer}}a.gl:hover path,a.gl:hover circle{{stroke:{PINK}}}</style>')
+    s.append(f'<a href="{back[0]}">' + text(W - 60, 72, back[1], 24, PINK, SANS, 'end', 700) + '</a>')
     s.append(body)
     y = 200
     for t in notes:
