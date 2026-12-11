@@ -93,7 +93,8 @@ module toycpu_tb;
         wait (halted || cycles >= 20000);
         #6;
 
-        $write("shown  :");        // A long run shows its first 6 and last 4 values.
+        $write("shown  :");
+        // A long run shows its first 6 and last 4 values.
         for (i = 0; i < ngot; i = i + 1)
             if (ngot <= 12 || i < 6 || i >= ngot - 4) $write(" %h", got[i]);
             else if (i == 6) $write(" ..");

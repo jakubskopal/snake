@@ -192,6 +192,20 @@ def c_xor():
     return s, 700, 660
 
 
+def c_mux():
+    LINK['prefix'] = ''
+    s = ''
+    s += text(40, 136, 'A', FS['n'] + 2, INK, MONO, weight=700) + W('M40 150H340')
+    s += text(40, 416, 'B', FS['n'] + 2, INK, MONO, weight=700) + W('M40 430H340')
+    s += tg(380, 150, 'S_', 'S') + tg(380, 430, 'S', 'S_')
+    s += W('M420 150H500V430H420')
+    s += outp(500, 290, 560)
+    s += text(40, 596, 'S', FS['n'] + 2, INK, MONO, weight=700) + W('M40 610H140')
+    g, i, o = g_not(140, 610); s += g + W(f'M{o[0]} 610H230') + text(240, 618, ov('S'), FS['n'], TXT, MONO, weight=700)
+    LINK['prefix'] = 'gates/'
+    return s, 700, 660
+
+
 def c_buffer():
     LINK['prefix'] = ''
     s = ''
@@ -255,6 +269,13 @@ GATES = {
                 notes=['A **transmission gate** is an N and a P transistor side by side, driven by opposite signals: both on or both off, a switch that passes 0s and 1s alike.',
                        'XOR is a choice: **Y = A when B = 0, and Y = Ā when B = 1**. The top switch passes A while B = 0; the bottom one passes Ā (from a NOT) while B = 1. A second NOT makes B̄ for the switches’ other gates.',
                        'In all 8 transistors. In the adder, XOR flips the bits of m for SUB and makes each sum bit.']),
+    'mux': dict(title='2→1 multiplexer', chips=[('', '74x157')], c=c_mux, ins=['S', 'A', 'B'],
+                combos=[(0, 0, 1), (0, 1, 0), (1, 0, 1), (1, 1, 0)],
+                f=lambda s: {**s, 'S_': 1 - s['S'], 'Y': s['B'] if s['S'] else s['A']},
+                sub='Two switches: one passes A while S = 0, the other passes B while S = 1.',
+                notes=['Each switch is a **transmission gate**, an N and a P transistor side by side with opposite gate signals, so it passes 0s and 1s alike. The NOT makes S̄ for the other gates.',
+                       'S = 0: the top switch is on and Y = A. S = 1: the bottom one is on and Y = B. Exactly one is on at a time, so the two inputs never fight.',
+                       'This is how a CMOS designer draws it: 6 transistors. The 74x157 datasheet shows the same choice as two ANDs and an OR per bit, **Y = A·S̄ + B·S**, plus an enable.']),
     'buffer': dict(title='Tri-state buffer', chips=[('', '74x244')], c=c_buffer, ins=['OE_', 'A'],
                    combos=[(0, 0), (0, 1), (1, 0), (1, 1)],
                    f=lambda s: {**s, 'A_': 1 - s['A'], 'OE': 1 - s['OE_'], 'Y': s['A'] if s['OE_'] == 0 else 'Z'},

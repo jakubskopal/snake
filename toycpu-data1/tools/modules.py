@@ -111,7 +111,7 @@ def mux_module(title, chips, sub, a_from, b_from, s_num, s_when, out_to, bits, c
     b.append(text(60, 200, 'The module', 26, INK, HEAD, weight=700))
     b.append(arrow_in(60, 270, 296, f'A: {a_from}') + wmark(270, 270, bits, side='down'))
     b.append(arrow_in(60, 350, 296, f'B: {b_from}') + wmark(270, 350, bits, side='down'))
-    b.append(box(300, 230, 240, 160, title.split(' (')[0], chip_note, TEAL, tsize=22))
+    b.append(glink('mux', box(300, 230, 240, 160, title.split(' (')[0], chip_note, TEAL, tsize=22)))
     b.append(wire('M420 450V394', PINK, arrow=True) + num(420, 466, s_num) + mono(442, 472, f'S: {s_when}', 19, PINK))
     b.append(wire('M540 310H700', DIM, arrow=True) + mono(552, 300, 'Y', 19, DIM) + wmark(620, 310, bits) + mono(712, 316, out_to, 19, DIM))
     # one bit
@@ -203,8 +203,16 @@ def reg_module(name, d_from, e_num, e_when, q_to, extra_out=''):
     b.append(wire(f'M{os_[0]} {os_[1]}H420V{lp["S"][1]}H{lp["S"][0]}'))
     b.append(wire(f'M{or_[0]} {or_[1]}H420V{lp["R"][1]}H{lp["R"][0]}'))
     b.append(wire(f'M{lp["Q"][0]} {lp["Q"][1]}H700', DIM, arrow=True) + mono(710, lp['Q'][1] + 6, 'Q', 20, INK, weight=700))
-    b.append(mono(800, 900, 'open = 1: S or R follows D,', 17, DIM) + mono(800, 926, '         so Q copies D', 17, DIM))
-    b.append(mono(800, 960, 'open = 0: S = R = 0,', 17, DIM) + mono(800, 986, '         the NOR loop holds Q', 17, DIM))
+    b.append(mono(os_[0] + 6, os_[1] - 8, 'S', 16, DIM) + mono(or_[0] + 6, or_[1] - 8, 'R', 16, DIM))
+    b.append(mono(lp['Qn'][0] + 8, lp['Qn'][1] + 6, ov('Q'), 16, DIM))
+    eq = [(880, 'S = D · open'), (910, 'R = ' + ov('D') + ' · open'),
+          (948, ov('Q') + ' = ' + ov('S + Q')), (984, 'Q = R + ' + ov('Q'))]
+    for y, t in eq:
+        b.append(mono(800, y, t, 19, TXT))
+    cw = 19 * 0.6   # monospace advance
+    b.append(wire(f'M{800 + 4 * cw:.1f} {984 - 23}H{800 + 9 * cw:.1f}', TXT, w=1.4))   # NOT over R + Q̄
+    b.append(mono(800, 1022, 'Q = D · open + Q · ' + ov('open'), 19, INK, weight=700))
+    b.append(mono(800, 1052, 'open = 1: Q = D', 16, DIM) + mono(990, 1052, 'open = 0: Q holds', 16, DIM))
     return ''.join(b)
 
 
@@ -592,7 +600,7 @@ def control():
         y = dy + 50 + i * 30
         b.append(text(dx + 142, y + 5, str(i), 14, DIM, MONO, 'end'))
         b.append(wire(f'M{dx + 150} {y}H{dx + 180}') + text(dx + 188, y + 6, ov(nm), 17, INK, MONO, weight=700))
-    b.append(mono(dx + 150 + 38, dy + 50 + 9 * 30 + 6, '9–15: unused', 15, DIM))
+    b.append(mono(dx + 150 + 38, dy + 50 + 9 * 30 + 6, '9–F: unused', 15, DIM))
     # gates
     b.append(text(60, 650, 'The gates: one output wire each', 26, INK, HEAD, weight=700))
     # ② PC LOAD̄ = AND(JMP̄, NAND(JZ, Z))
