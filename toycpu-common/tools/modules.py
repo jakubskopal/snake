@@ -186,6 +186,35 @@ def amux():
     return page('A input mux', [('2 × ', '74x157')], 'Picks what register A will load: the data lines or the adder.', body, notes)
 
 
+def latch_inside():
+    """'Inside each D latch': heading at y 830, drawing to about y 1060."""
+    b = []
+    b.append(text(60, 830, 'Inside each D latch', 26, INK, HEAD, weight=700))
+    b.append(wire('M60 900H220') + mono(60, 890, 'D', 18, TXT))
+    b.append(wire('M60 1000H300', BLUE) + mono(60, 990, 'open', 18, BLUE))
+    gs, is_, os_ = g_and(320, 900); b.append(gs)
+    gr, ir_, or_ = g_and(320, 1000); b.append(gr)
+    nd, ind, ond = g_not(220, 960); b.append(nd)
+    b.append(wire(f'M200 900V960H220') + dot(200, 900) + wire(f'M220 900H{is_[0][0]}'))
+    b.append(wire(f'M{ond[0]} 960H300V{ir_[0][1]}H{ir_[0][0]}'))
+    b.append(wire(f'M300 1000V{is_[1][1]}H{is_[1][0]}'.replace('M300 1000', 'M300 1000') ) + wire(f'M300 1000V{ir_[1][1]}H{ir_[1][0]}'))
+    lt, lp = sr_latch(440, 880); b.append(lt)
+    b.append(wire(f'M{os_[0]} {os_[1]}H420V{lp["S"][1]}H{lp["S"][0]}'))
+    b.append(wire(f'M{or_[0]} {or_[1]}H420V{lp["R"][1]}H{lp["R"][0]}'))
+    b.append(wire(f'M{lp["Q"][0]} {lp["Q"][1]}H700', DIM, arrow=True) + mono(710, lp['Q'][1] + 6, 'Q', 20, INK, weight=700))
+    b.append(mono(os_[0] + 6, os_[1] - 8, 'S', 16, DIM) + mono(or_[0] + 6, or_[1] - 8, 'R', 16, DIM))
+    b.append(mono(lp['Qn'][0] + 8, lp['Qn'][1] + 6, ov('Q'), 16, DIM))
+    eq = [(880, 'S = D · open'), (910, 'R = ' + ov('D') + ' · open'),
+          (948, ov('Q') + ' = ' + ov('S + Q')), (984, 'Q = R + ' + ov('Q'))]
+    for y, t in eq:
+        b.append(mono(800, y, t, 19, TXT))
+    cw = 19 * 0.6   # monospace advance
+    b.append(wire(f'M{800 + 4 * cw:.1f} {984 - 23}H{800 + 9 * cw:.1f}', TXT, w=1.4))   # NOT over R + Q̄
+    b.append(mono(800, 1022, 'Q = D · open + Q · ' + ov('open'), 19, INK, weight=700))
+    b.append(mono(800, 1052, 'open = 1: Q = D', 16, DIM) + mono(990, 1052, 'open = 0: Q holds', 16, DIM))
+    return ''.join(b)
+
+
 # =============================================================== shared: 74x377 register
 def reg_module(name, d_from, e_num, e_when, q_to, extra_out=''):
     b = []
@@ -212,30 +241,7 @@ def reg_module(name, d_from, e_num, e_when, q_to, extra_out=''):
     b.append(wire('M900 615V700H180V' + str(i1[1]) + 'H' + str(i1[0]), DIM) + dot(900, 615))
     b.append(mono(370, 692, 'Q fed back', 16, DIM, 'middle'))
     b.append(wire('M40 770H720V664', BLUE) + wire('M420 770V664', BLUE) + mono(40, 762, 'clk', 18, BLUE, weight=700) + dot(420, 770, BLUE))
-    # inside a D latch
-    b.append(text(60, 830, 'Inside each D latch', 26, INK, HEAD, weight=700))
-    b.append(wire('M60 900H220') + mono(60, 890, 'D', 18, TXT))
-    b.append(wire('M60 1000H300', BLUE) + mono(60, 990, 'open', 18, BLUE))
-    gs, is_, os_ = g_and(320, 900); b.append(gs)
-    gr, ir_, or_ = g_and(320, 1000); b.append(gr)
-    nd, ind, ond = g_not(220, 960); b.append(nd)
-    b.append(wire(f'M200 900V960H220') + dot(200, 900) + wire(f'M220 900H{is_[0][0]}'))
-    b.append(wire(f'M{ond[0]} 960H300V{ir_[0][1]}H{ir_[0][0]}'))
-    b.append(wire(f'M300 1000V{is_[1][1]}H{is_[1][0]}'.replace('M300 1000', 'M300 1000') ) + wire(f'M300 1000V{ir_[1][1]}H{ir_[1][0]}'))
-    lt, lp = sr_latch(440, 880); b.append(lt)
-    b.append(wire(f'M{os_[0]} {os_[1]}H420V{lp["S"][1]}H{lp["S"][0]}'))
-    b.append(wire(f'M{or_[0]} {or_[1]}H420V{lp["R"][1]}H{lp["R"][0]}'))
-    b.append(wire(f'M{lp["Q"][0]} {lp["Q"][1]}H700', DIM, arrow=True) + mono(710, lp['Q'][1] + 6, 'Q', 20, INK, weight=700))
-    b.append(mono(os_[0] + 6, os_[1] - 8, 'S', 16, DIM) + mono(or_[0] + 6, or_[1] - 8, 'R', 16, DIM))
-    b.append(mono(lp['Qn'][0] + 8, lp['Qn'][1] + 6, ov('Q'), 16, DIM))
-    eq = [(880, 'S = D · open'), (910, 'R = ' + ov('D') + ' · open'),
-          (948, ov('Q') + ' = ' + ov('S + Q')), (984, 'Q = R + ' + ov('Q'))]
-    for y, t in eq:
-        b.append(mono(800, y, t, 19, TXT))
-    cw = 19 * 0.6   # monospace advance
-    b.append(wire(f'M{800 + 4 * cw:.1f} {984 - 23}H{800 + 9 * cw:.1f}', TXT, w=1.4))   # NOT over R + Q̄
-    b.append(mono(800, 1022, 'Q = D · open + Q · ' + ov('open'), 19, INK, weight=700))
-    b.append(mono(800, 1052, 'open = 1: Q = D', 16, DIM) + mono(990, 1052, 'open = 0: Q holds', 16, DIM))
+    b.append(latch_inside())
     return ''.join(b)
 
 
@@ -308,12 +314,69 @@ def pc():
         b.append(wire(f'M780 {y}H960', DIM, arrow=True) + mono(970, y + 6, f'Q{i}', 20, INK, weight=700))
         b.append(wire(f'M820 {y}V{y + 56}H340V{ix[1][1]}H{ix[1][0]}') + dot(820, y))
     notes = ['# How it works',
-             'Four **flip-flops** hold the number (see the IR page for what is inside one). On every clock tick each one stores its next value.',
+             'Four **flip-flops** hold the number; click one to see what is inside. On every clock tick each one stores its next value.',
              'Counting is **binary +1**: a bit flips when all the bits below it are 1. The AND chain on the left computes exactly that “carry” for each bit, starting from the count enable ③, and the **XOR** flips the bit when its carry is 1.',
              'The **mux** in front of each flip-flop chooses: when ~LOAD~ ② is low, take D (the jump target n) instead of the +1 value.',
              'So in FETCH (③ = 1) the PC steps to the next instruction; in EXECUTE it holds, unless JMP, or JZ with Z = 1, pulls ~LOAD~ low and it jumps.',
              'The real chip builds this from J-K flip-flops and a few more gates (it also has ~CLR~ for reset), but it computes the same thing.']
     return page('PC: program counter', [('', '74x161')], 'Holds the address of the next instruction, and counts.', ''.join(b), notes)
+
+
+# =============================================================== D flip-flop
+@module
+def dff_page():
+    b = []
+    b.append(text(60, 200, 'What it does', 26, INK, HEAD, weight=700))
+    f, p = dff(80, 250, 130, 120, pins=('D',), outs=('Q',), link=False); b.append(f)
+    b.append(wire(f'M40 {p["D"][1]}H80') + wire(f'M40 {p["CLK"][1]}H80', BLUE) + mono(36, p['CLK'][1] + 6, 'clk', 16, BLUE, 'end', 700))
+    b.append(wire(f'M210 {p["Q"][1]}H270', DIM, arrow=True))
+    # timing: Q takes D at each rising clock edge, and holds in between
+    X0, P, N = 420, 100, 8
+    rows = {'clk': 260, 'D': 330, 'Q': 400}
+    def wave(y, pts, color):
+        d = f'M{pts[0][0]} {y - 30 * pts[0][1]}'
+        for x, v in pts[1:]:
+            d += f'H{x}V{y - 30 * v}'
+        return wire(d + f'H{X0 + N * P}', color)
+    clk = [(X0, 0)] + [(X0 + P // 2 + k * P + h * P // 2, 1 - h) for k in range(N) for h in (0, 1)]
+    dch = [(X0, 0), (X0 + 120, 1), (X0 + 330, 0), (X0 + 380, 1), (X0 + 430, 0), (X0 + 610, 1)]
+    def dval(x):
+        v = 0
+        for xx, vv in dch:
+            if xx <= x: v = vv
+        return v
+    q, last = [(X0, 0)], 0
+    for k in range(N):
+        e = X0 + P // 2 + k * P
+        v = dval(e)
+        if v != last: q.append((e, v)); last = v
+    for name, y in rows.items():
+        b.append(mono(X0 - 16, y - 8, name, 18, BLUE if name == 'clk' else INK, 'end', 700))
+    b.append(wave(rows['clk'], clk, BLUE) + wave(rows['D'], dch, TXT) + wave(rows['Q'], q, PINK))
+    for k in range(N):
+        e = X0 + P // 2 + k * P
+        b.append(wire(f'M{e} 222V{rows["Q"] + 8}', DIM, w=1, dash='3 5'))
+    b.append(mono(X0, 440, 'Q copies D at each rising edge of clk (dotted lines)', 16, DIM)
+             + mono(X0, 462, 'and holds in between: the short pulse on D never reaches Q.', 16, DIM))
+    # master and slave
+    b.append(text(60, 520, 'Two D latches: master and slave', 26, INK, HEAD, weight=700))
+    b.append(wire('M40 615H316', arrow=True) + mono(40, 605, 'D', 18, TXT))
+    b.append(box(320, 570, 200, 90, 'D latch', 'open: clk = 0', TXT, tsize=19))
+    b.append(box(620, 570, 200, 90, 'D latch', 'open: clk = 1', TXT, tsize=19))
+    b.append(wire('M520 615H616', arrow=True))
+    b.append(mono(415, 560, 'master', 16, DIM, 'middle') + mono(705, 560, 'slave', 16, DIM, 'middle'))
+    b.append(wire('M820 615H1000', arrow=True) + mono(1010, 621, 'Q', 20, INK, weight=700))
+    b.append(wire('M40 720H720V664', BLUE) + wire('M420 720V664', BLUE) + mono(40, 712, 'clk', 18, BLUE, weight=700) + dot(420, 720, BLUE))
+    b.append(mono(40, 752, 'clk = 0: the master follows D, the slave holds Q. clk rises: the master freezes and the slave shows it.', 16, DIM))
+    # inside each latch (the same drawing as on the register pages)
+    b.append(f'<g transform="translate(0,-20)">{latch_inside()}</g>')
+    notes = ['# How it works',
+             'A **flip-flop** stores one bit and changes only at the moment the clock rises. Every register in the CPU is a row of them: the PC, IR and A, and the phase and halt bits in Control.',
+             'It is two **D latches** in a row. While clk is 0 the first (master) is open and follows D, and the second (slave) is closed and holds Q. When clk rises, the master closes on the value D had at that instant and the slave opens and passes it to Q. So Q changes once per tick, never in between.',
+             'Each latch is an **SR latch**, two NOR gates feeding each other, with two AND gates that let D through only while the latch is open. Click a gate to see its transistors.',
+             'Real chips differ in detail: the 74x74 is built from NAND gates, and the 74x161 uses J-K flip-flops. They all behave like this one.']
+    return page('D flip-flop', [('', '74x74'), ' · also inside ', ('', '74x161'), ', ', ('', '74x377')],
+                'Stores one bit, and changes it only when the clock rises.', ''.join(b), notes)
 
 
 # =============================================================== Adder
@@ -777,5 +840,5 @@ if __name__ == '__main__':
         if only and name not in only:
             continue
         svg, y = fn()
-        open(os.path.join(OUT, f'{name}.svg'), 'w').write(svg)
+        open(os.path.join(OUT, f"{name.removesuffix('_page')}.svg"), 'w').write(svg)
         print(name, 'notes end y', int(y))

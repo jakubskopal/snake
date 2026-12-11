@@ -212,8 +212,8 @@ def sr_latch(x, y, kind='nor', color=TXT):
     return s, {'S': (x, ti[0][1]), 'R': (x, bi[1][1]), 'Qn': (to[0] + 18, to[1]), 'Q': (bo[0] + 30, bo[1])}
 
 
-def dff(x, y, w=130, h=130, pins=('D',), outs=('Q',), pre=False, clr=False, clk=True, color=TXT, title=None):
-    """D flip-flop box. Returns svg and pin dict."""
+def dff(x, y, w=130, h=130, pins=('D',), outs=('Q',), pre=False, clr=False, clk=True, color=TXT, title=None, link=True):
+    """D flip-flop box, linking to the D flip-flop page. Returns svg and pin dict."""
     s = box(x, y, w, h, color=color)
     p = {}
     n = len(pins)
@@ -236,6 +236,8 @@ def dff(x, y, w=130, h=130, pins=('D',), outs=('Q',), pre=False, clr=False, clk=
         s += text(x + w / 2, y + h - 8, ov('CLR'), 16, TXT, MONO, 'middle'); p['CLR'] = (x + w / 2, y + h)
     if title:
         s += mono(x + w / 2, y - 10, title, 18, DIM, 'middle')
+    if link:
+        s = f'<a class="gl" href="dff.svg"><title>Inside a D flip-flop</title>{s}</a>'
     return s, p
 
 
