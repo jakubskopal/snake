@@ -730,23 +730,23 @@ def control():
     import re
     def eq(t):
         return re.sub(r'~([^~]+)~', lambda m: ov(m.group(1)), html.escape(t, quote=False))
-    lines = [(None, '~clk~ = ¬(~halted~ · 555),  clk = ¬~clk~', 'the 555 passes only while not halted'),
-             (2, 'PC ~LOAD~ = ~JMP~ · ¬(¬~JZ~ · Z)', 'PC loads on JMP + JZ · Z'),
-             *([(4, 'RAM ~CS~ = ¬(~BTN~ · ~DEC~)', '= BTN + DEC: RAM off')] if DEC else [(4, 'RAM ~CS~ = ¬~BTN~', '= BTN: RAM off')]),
-             (5, 'RAM ~WE~ = ¬(¬~STA~ · ~clk~)', 'writes on STA while clk is low'),
-             *([(10, 'INV = ¬(~SUB~ · ~DEC~ · 1)', '= SUB + DEC'),
+    lines = [(None, '~clk~ = ¬(~halted~ & 555),  clk = ¬~clk~', 'the 555 passes only while not halted'),
+             (2, 'PC ~LOAD~ = ~JMP~ & ¬(¬~JZ~ & Z)', 'PC loads on JMP | JZ & Z'),
+             *([(4, 'RAM ~CS~ = ¬(~BTN~ & ~DEC~)', '= BTN | DEC: RAM off')] if DEC else [(4, 'RAM ~CS~ = ¬~BTN~', '= BTN: RAM off')]),
+             (5, 'RAM ~WE~ = ¬(¬~STA~ & ~clk~)', 'writes on STA while clk is low'),
+             *([(10, 'INV = ¬(~SUB~ & ~DEC~ & 1)', '= SUB | DEC'),
                 (12, 'carry in = ¬~SUB~', '= SUB'),
-                (7, 'A mux S = ¬(~ADD~ · ~SUB~ · ~DEC~)', '= ADD + SUB + DEC'),
-                (8, 'A ~E~ = ¬⑦ · ~LDA~ · ~BTN~', 'A loads on LDA + ADD + SUB + DEC + BTN')]
+                (7, 'A mux S = ¬(~ADD~ & ~SUB~ & ~DEC~)', '= ADD | SUB | DEC'),
+                (8, 'A ~E~ = ¬⑦ & ~LDA~ & ~BTN~', 'A loads on LDA | ADD | SUB | DEC | BTN')]
                if DEC else
                [(10, 'SUB = ¬~SUB~', '= SUB'),
-                (7, 'A mux S = ¬(~ADD~ · ~SUB~)', '= ADD + SUB'),
-                (8, 'A ~E~ = (~LDA~ · ~ADD~) · (~SUB~ · ~BTN~)', 'A loads on LDA + ADD + SUB + BTN')]),
+                (7, 'A mux S = ¬(~ADD~ & ~SUB~)', '= ADD | SUB'),
+                (8, 'A ~E~ = (~LDA~ & ~ADD~) & (~SUB~ & ~BTN~)', 'A loads on LDA | ADD | SUB | BTN')]),
              (9, 'display ~LE~ = ~DSP~', 'a plain wire'),
              (11, 'B, 74x244 = ~BTN~', 'a plain wire')]
     y0 = 1170 if DEC else 1110
     b.append(text(60, y0, 'The same in Boolean algebra', 26, INK, HEAD, weight=700))
-    b.append(text(60, y0 + 36, 'A bar marks an active-low wire; ¬ is NOT, · AND, + OR. A name without a bar means that instruction is running: ADD = ¬' + ov('ADD') + '.', 18, DIM))
+    b.append(text(60, y0 + 36, 'A bar marks an active-low wire; ¬ is NOT, &amp; is AND, | is OR. A name without a bar means that instruction is running: ADD = ¬' + ov('ADD') + '.', 18, DIM))
     for k, (n, t, c) in enumerate(lines):
         y = y0 + 84 + k * 36
         if n:
