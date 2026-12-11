@@ -1,0 +1,21 @@
+// emu.ts - the toy CPU as a TypeScript interpreter loop, running countdown.hex.
+// Run: node emu.ts   (Node 22.18 or newer runs TypeScript directly)
+
+const mem = Uint8Array.from([0x1E,0x50,0x75,0x3F,0x61,0x00,
+                    0,0,0,0,0,0,0,0, 0x05,0x01]);
+let pc = 0, a = 0;
+for (;;) {
+  const ir = mem[pc];                 // fetch
+  pc = (pc + 1) & 0xF;
+  const op = ir >> 4, n = ir & 0xF;   // decode
+  switch (op) {                       // execute
+    case 0x0: process.exit();                 // HLT
+    case 0x1: a = mem[n]; break;              // LDA
+    case 0x2: a = (a + mem[n]) & 0xFF; break; // ADD
+    case 0x3: a = (a - mem[n]) & 0xFF; break; // SUB
+    case 0x4: mem[n] = a; break;              // STA
+    case 0x5: console.log(a); break;          // OUT
+    case 0x6: pc = n; break;                  // JMP
+    case 0x7: if (a === 0) pc = n; break;     // JZ
+  }
+}
