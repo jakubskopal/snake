@@ -15,9 +15,9 @@ for (;;) {
     case 0x2: a = (a + mem[n]) & 0xFF; break; // ADD [n]
     case 0x3: a = (a - mem[n]) & 0xFF; break; // SUB [n]
     case 0x4: mem[n] = a; break;              // STA [n]
-    case 0x5: a = b; b = 0; break;            // BTN
+    case 0x5: a = b; b = 0; break;            // BTN, any n
     case 0x6: pc = n; break;                  // JMP n
     case 0x7: if (a === 0) pc = n; break;     // JZ  n
-    case 0x8: console.log(hex(a)); break;     // DSP
+    case 0x8: console.log(hex(a)); break;     // DSP, any n
   }
 }
