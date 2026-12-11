@@ -1,0 +1,136 @@
+// toycpu_tb.v - testbench: load a program, clock the CPU, press buttons,
+// and collect what it shows on the display.
+//
+//   vvp toycpu_tb.vvp +prog=countdown.hex +expect=FFFEFD...0100   (all 256 values)
+//   vvp toycpu_tb.vvp +prog=add.hex +expect=2A
+//   vvp toycpu_tb.vvp +prog=buttons.hex +press=2 +at=20 +expect=02
+//   vvp toycpu_tb.vvp +prog=countdown.hex +press=1 +at=40 +press2=2 +at2=120 +expect=...
+//
+// +expect is every value DSP sends to the display, in hex, two digits each.
+// +press=M holds the buttons in bit mask M (1, 2 or 3) for a few clock
+// cycles, starting at cycle +at (default 20); +press2 and +at2 a second time.
+// Prints a trace of every instruction, draws the display, and PASS or FAIL.
+
+`timescale 1ns/1ns
+module toycpu_tb;
+    reg clk = 0, reset = 1;
+    reg  [1:0] btn = 0;
+    wire [7:0] disp;
+    wire [6:0] seg_hi, seg_lo;
+    wire disp_we, halted;
+
+    toycpu cpu (.clk(clk), .reset(reset), .btn(btn), .disp(disp), .disp_we(disp_we), .halted(halted));
+
+    // The display: one DM9368 decoder per digit.
+    hex7seg hi (.hex(disp[7:4]), .seg(seg_hi));
+    hex7seg lo (.hex(disp[3:0]), .seg(seg_lo));
+
+    always #5 clk = ~clk;                      // 100 MHz, not that it matters
+
+    reg [8*64-1:0] prog;
+    reg [8*600-1:0] expect_s;   // up to 300 values
+    reg [7:0] got [0:299];
+    integer   ngot = 0, i, cycles = 0, press = 0, at = 20, press2 = 0, at2 = 0;
+    reg [7:0] want;
+    reg ok;
+
+    // Mnemonic of an instruction, for the trace.
+    function [8*3-1:0] name(input [3:0] op);
+        case (op)
+            0: name = "HLT"; 1: name = "LDA"; 2: name = "ADD"; 3: name = "SUB";
+            4: name = "STA"; 5: name = "BTN"; 6: name = "JMP"; 7: name = "JZ ";
+            8: name = "DSP";
+            default: name = "NOP";
+        endcase
+    endfunction
+
+    // Count clock cycles until the CPU halts, and press buttons on cue.
+    always @(posedge clk) if (!reset && !halted) begin
+        cycles = cycles + 1;
+        if (press != 0 && cycles == at) begin
+            btn <= press;
+            $display("  -- button press: %b --", press[1:0]);
+        end
+        if (press != 0 && cycles == at + 4) btn <= 0;
+        if (press2 != 0 && cycles == at2) begin
+            btn <= press2;
+            $display("  -- button press: %b --", press2[1:0]);
+        end
+        if (press2 != 0 && cycles == at2 + 4) btn <= 0;
+    end
+
+    // Trace: one line per instruction, printed just after it executes.
+    reg [3:0] ipc;  reg [7:0] iir;  reg pending = 0;
+    always @(posedge clk) if (!reset && cpu.execute && !halted) begin
+        ipc = cpu.pc - 1;  iir = cpu.ir;  pending = 1;
+        if (disp_we && ngot < 300) begin got[ngot] = cpu.a; ngot = ngot + 1; end
+    end
+    always @(negedge clk) if (pending) begin
+        pending = 0;
+        case (iir[7:4])
+            0, 9, 10, 11, 12, 13, 14, 15:
+               $display("   %h: %h  %s       A=%3d", ipc, iir, name(iir[7:4]), cpu.a);
+            5: $display("   %h: %h  %s       A=%3d   <- buttons", ipc, iir, name(iir[7:4]), cpu.a);
+            8: $display("   %h: %h  %s       A=%3d   -> display", ipc, iir, name(iir[7:4]), cpu.a);
+            1, 2, 3, 4:                                  // memory operand: [n]
+               $display("   %h: %h  %s [%h]   A=%3d", ipc, iir, name(iir[7:4]), iir[3:0], cpu.a);
+            default:                                     // JMP n, JZ n
+               $display("   %h: %h  %s %h     A=%3d", ipc, iir, name(iir[7:4]), iir[3:0], cpu.a);
+        endcase
+    end
+
+    initial begin
+        if (!$value$plusargs("prog=%s", prog)) prog = "countdown.hex";
+        if (!$value$plusargs("expect=%s", expect_s)) expect_s = "";
+        if (!$value$plusargs("press=%d", press)) press = 0;
+        if (!$value$plusargs("at=%d", at)) at = 20;
+        if (!$value$plusargs("press2=%d", press2)) press2 = 0;
+        if (!$value$plusargs("at2=%d", at2)) at2 = 0;
+        $readmemh(prog, cpu.mem);
+        $display("program %0s", prog);
+
+        #12 reset = 0;
+        wait (halted || cycles >= 20000);
+        #6;
+
+        $write("shown  :");
+        // A long run shows its first 6 and last 4 values.
+        for (i = 0; i < ngot; i = i + 1)
+            if (ngot <= 12 || i < 6 || i >= ngot - 4) $write(" %h", got[i]);
+            else if (i == 6) $write(" ..");
+        if (ngot > 12) $write("   (%0d values)", ngot);
+        $display("   (%0d clock cycles)", cycles);
+
+        // Compare with +expect: walk its hex digits from the right.
+        ok = halted;
+        for (i = 0; i < ngot; i = i + 1) begin
+            want = { hexval(expect_s[8*(2*(ngot-1-i)+1) +: 8]),
+                     hexval(expect_s[8*(2*(ngot-1-i))   +: 8]) };
+            if (got[i] !== want) ok = 0;
+        end
+        if (expect_s[8*(2*ngot) +: 8] != 0) ok = 0;   // expected more output
+
+        // Draw the two digits from their segments, three text rows each.
+        $display("display:");
+        $display("   %s  %s", row0(seg_hi), row0(seg_lo));
+        $display("   %s  %s", row1(seg_hi), row1(seg_lo));
+        $display("   %s  %s", row2(seg_hi), row2(seg_lo));
+        if (ok) $display("PASS"); else $display("FAIL");
+        $finish;
+    end
+
+    // seg is {g, f, e, d, c, b, a}
+    function [8*3-1:0] row0(input [6:0] s);
+        row0 = {" ", s[0] ? "_" : " ", " "};
+    endfunction
+    function [8*3-1:0] row1(input [6:0] s);
+        row1 = {s[5] ? "|" : " ", s[6] ? "_" : " ", s[1] ? "|" : " "};
+    endfunction
+    function [8*3-1:0] row2(input [6:0] s);
+        row2 = {s[4] ? "|" : " ", s[3] ? "_" : " ", s[2] ? "|" : " "};
+    endfunction
+
+    function [3:0] hexval(input [7:0] c);
+        hexval = (c >= "a") ? c - "a" + 10 : (c >= "A") ? c - "A" + 10 : c - "0";
+    endfunction
+endmodule

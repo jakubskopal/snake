@@ -1,0 +1,12 @@
+// add.hex - adds two numbers, stores the sum, shows it in hex, halts.
+// Exercises LDA, ADD, STA (a write to memory) and DSP. Addresses are hex.
+@0
+1E  // 0: LDA [E]   A = 7
+2F  // 1: ADD [F]   A = 7 + 35 = 42
+4D  // 2: STA [D]   mem[D] = 42
+1D  // 3: LDA [D]   read it back
+80  // 4: DSP       show 2A on the display
+00  // 5: HLT
+@E
+07  // E: data: 7
+23  // F: data: 35
