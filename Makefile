@@ -7,7 +7,7 @@
 #   make test     boot it headless and check the greeting arrives on serial
 #   make debug    boot it stopped, waiting for GDB on :1234
 #   make web      build build/web/, a browser version running on v86, plus
-#                 the slide decks (deck/, toycpu/deck/) under build/web/
+#                 the slide decks (deck/, toycpu/deck/, toycpu-data1/deck/) under build/web/
 #   make serve    serve build/web/ on http://localhost:8086
 #   make clean    remove build/
 # ---------------------------------------------------------------------------
@@ -88,8 +88,9 @@ WEB := $(BUILD)/web
 
 DECK   := $(shell find deck -type f)
 TOYDECK := $(shell find toycpu/deck -type f)
+TOYDECK_DATA1 := $(shell find toycpu-data1/deck -type f)
 
-web: $(WEB)/index.html $(WEB)/snake.img $(WEB)/deck/index.html $(WEB)/toycpu/deck/index.html toycpu-alt
+web: $(WEB)/index.html $(WEB)/snake.img $(WEB)/deck/index.html $(WEB)/toycpu/deck/index.html $(WEB)/toycpu-data1/deck/index.html
 
 $(WEB)/index.html: web/index.html | $(BUILD)
 	@mkdir -p $(WEB)
@@ -110,19 +111,12 @@ $(WEB)/toycpu/deck/index.html: $(TOYDECK) | $(BUILD)
 	rm -rf $(WEB)/toycpu/deck
 	cp -r toycpu/deck $(WEB)/toycpu/deck
 
-# A second version of the toy CPU deck lives on the branch toycpu-data1-hlt
-# (no DEC; the constant 1 at F doubles as HLT). Copy its toycpu/deck to
-# toycpu-data1/deck/. Skipped with a note when that branch isn't fetched.
-TOYDECK_ALT_REF := origin/toycpu-data1-hlt
-
-.PHONY: toycpu-alt
-toycpu-alt: | $(BUILD)
-	@if git rev-parse -q --verify $(TOYDECK_ALT_REF) >/dev/null; then \
-	  rm -rf $(WEB)/toycpu-data1 $(BUILD)/toycpu-alt && mkdir -p $(WEB)/toycpu-data1 $(BUILD)/toycpu-alt && \
-	  git archive $(TOYDECK_ALT_REF) toycpu/deck | tar -x -C $(BUILD)/toycpu-alt && \
-	  mv $(BUILD)/toycpu-alt/toycpu/deck $(WEB)/toycpu-data1/deck && rm -rf $(BUILD)/toycpu-alt && \
-	  echo "toycpu-data1/deck from $(TOYDECK_ALT_REF)"; \
-	else echo "skipping toycpu-data1/deck: $(TOYDECK_ALT_REF) not fetched (git fetch origin toycpu-data1-hlt)"; fi
+# The second variant of the toy CPU (no DEC; the constant 1 at F doubles
+# as HLT) lives in toycpu-data1/, its deck at toycpu-data1/deck/.
+$(WEB)/toycpu-data1/deck/index.html: $(TOYDECK_DATA1) | $(BUILD)
+	@mkdir -p $(WEB)/toycpu-data1
+	rm -rf $(WEB)/toycpu-data1/deck
+	cp -r toycpu-data1/deck $(WEB)/toycpu-data1/deck
 
 serve: web
 	@echo "open http://localhost:8086/"

@@ -21,9 +21,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      # The alternative toy CPU deck is built from its own branch.
-      - name: Fetch the toycpu-data1-hlt branch
-        run: git fetch --depth=1 origin +refs/heads/toycpu-data1-hlt:refs/remotes/origin/toycpu-data1-hlt
       - name: Install NASM
         run: sudo apt-get update && sudo apt-get install -y nasm
       - name: Build the browser version
