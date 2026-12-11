@@ -1,7 +1,7 @@
 # toycpu: a toy 8-bit CPU
 
 The CPU designed in the slide deck *Build a toy CPU from scratch*: one
-accumulator, a 4-bit program counter, 16 memory cells of 8 bits, nine instructions,
+accumulator, a 4-bit program counter, 16 memory cells of 8 bits, ten instructions,
 two buttons and a two-digit hex display. Each instruction is 8 bits, a 4-bit opcode and a 4-bit operand.
 
 | Op | Name    | Effect                 |
@@ -34,7 +34,7 @@ execute.
 - `add.hex`: adds 7 and 35, stores the sum with `STA`, shows `2A`.
 - `buttons.hex`: waits for a button press and shows which: 01, 02 or 03.
 - `emu.ts`: the same CPU as a TypeScript interpreter loop.
-- `deck/project/datapath-control.svg`: the datapath with all eleven control lines drawn in; open it in a browser and zoom. Click a box to open `deck/project/modules/<name>.svg`, a gate-level page for that module.
+- `deck/project/datapath-control.svg`: the datapath with all twelve control lines drawn in; open it in a browser and zoom. Click a box to open `deck/project/modules/<name>.svg`, a gate-level page for that module.
 - `tools/modules.py` and `tools/gates.py` (both use `tools/modlib.py`): generate the module SVGs and, under `modules/gates/`, a CMOS transistor-level page per gate type; gate symbols in the module pages link there.
 
 ## Run it

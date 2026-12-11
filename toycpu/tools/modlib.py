@@ -8,11 +8,11 @@ SANS = 'Inter, Arial, sans-serif'
 HEAD = 'Space Grotesk, Arial, sans-serif'
 
 PINS = {'74x161': 14, '74x157': 14, '74x189': 14, '74x283': 14, 'DM9368': 14, '74x04': 12, '74x86': 12,
-        '74x74': 12, '74x00': 12, '74x08': 12, '74x02': 12, '74x21': 12, '74x377': 18, '74x244': 18,
+        '74x74': 12, '74x00': 12, '74x08': 12, '74x10': 12, '74x02': 12, '74x21': 12, '74x377': 18, '74x244': 18,
         '74x154': 22, '555': 6}
 
 
-MN = {'74x00': 'NAND', '74x02': 'NOR', '74x04': 'NOT', '74x08': 'AND', '74x21': 'AND-4', '74x86': 'XOR',
+MN = {'74x00': 'NAND', '74x10': 'NAND-3', '74x02': 'NOR', '74x04': 'NOT', '74x08': 'AND', '74x21': 'AND-4', '74x86': 'XOR',
       '74x74': 'D flip-flop', '74x154': '4→16 decoder', '74x157': '2→1 mux', '74x161': 'counter',
       '74x189': '16×4 RAM', '74x244': 'buffer', '74x283': 'adder', '74x377': 'register',
       'DM9368': 'hex display latch', '555': 'timer'}
@@ -99,7 +99,7 @@ def g_and(x, y, n=2, neg=False, color=TXT, label=None):
         s += bubble(ox, y, color); ox += 12
     if label:
         s += mono(x + 6, y + 6, label, 15, DIM)
-    kind = ('nand' if neg else 'and') + ('4' if n == 4 else '')
+    kind = ('nand' if neg else 'and') + ('4' if n == 4 else '3' if n == 3 else '')
     return glink(kind, s), _ins(x, y, n, h), (ox, y)
 
 

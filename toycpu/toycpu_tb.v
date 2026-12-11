@@ -39,7 +39,7 @@ module toycpu_tb;
         case (op)
             0: name = "HLT"; 1: name = "LDA"; 2: name = "ADD"; 3: name = "SUB";
             4: name = "STA"; 5: name = "BTN"; 6: name = "JMP"; 7: name = "JZ ";
-            8: name = "DSP";
+            8: name = "DSP"; 9: name = "DEC";
             default: name = "NOP";
         endcase
     endfunction

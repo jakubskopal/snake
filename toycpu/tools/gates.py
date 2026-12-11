@@ -128,6 +128,12 @@ def c_nand():
     return s, 600, 700
 
 
+def c_nand3():
+    s, ny, _ = nand_part([140, 300, 460], 300, 170, 390, ['A', 'B', 'C'])
+    s += outp(460, ny, 560)
+    return s, 690, 810
+
+
 def c_nor():
     s, ny, _ = nor_part(270, [160, 380], 170, ['A', 'B'])
     s += outp(380, ny, 470)
@@ -226,6 +232,13 @@ GATES = {
                  notes=['The two **N** transistors are **in series**: Y reaches ground only if A **and** B are both 1. Then Y = 0.',
                         'The two **P** transistors are **in parallel**: either one, with its input 0, connects Y to +5 V. So Y = 1 unless both inputs are 1.',
                         'NAND is the cheapest useful gate in CMOS (four transistors). AND costs six: NAND plus a NOT.']),
+    'nand3': dict(title='3-input NAND gate', chips=[('', '74x10')], c=c_nand3, ins=['A', 'B', 'C'],
+                  combos=[(1, 1, 1), (0, 1, 1), (1, 0, 1), (0, 0, 0)],
+                  f=lambda s: {**s, 'Y': 1 - (s['A'] & s['B'] & s['C'])},
+                  sub='Three P transistors side by side, three N transistors in a row.',
+                  notes=['The NAND idea with three inputs: ground is reached only through **all three** N transistors, so Y = 0 only when A, B and C are all 1.',
+                         'Any input at 0 turns its P transistor on and pulls Y to +5 V.',
+                         'In Control, the decoder outputs are active low, so a 3-input NAND of ~ADD~, ~SUB~ and ~DEC~ is 1 for ADD **or** SUB **or** DEC.']),
     'nor': dict(title='NOR gate', chips=[('', '74x02')], c=c_nor, ins=['A', 'B'],
                 f=lambda s: {**s, 'Y': 1 - (s['A'] | s['B'])},
                 sub='The mirror image of NAND: P transistors in a row, N transistors side by side.',
