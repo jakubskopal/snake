@@ -284,12 +284,12 @@ def pc():
     b.append(wire('M330 410V354', BLUE, arrow=True) + mono(300, 432, 'clk', 19, BLUE, weight=700, anchor='end') )
     b.append(wire('M520 290H640', DIM, arrow=True) + mono(532, 280, 'Q', 19, DIM) + wmark(590, 290, 4) + mono(652, 296, '→ address mux', 19, DIM))
     # all 4 bits
-    b.append(text(60, 500, 'All four bits, inside the 74x161', 26, INK, HEAD, weight=700))
-    b.append(chip(80, 530, 1100, 520, '74x161'))
+    b.append(text(60, 470, 'All four bits, inside the 74x161', 26, INK, HEAD, weight=700))
+    b.append(chip(80, 500, 1100, 550, '74x161'))
     ys = [600, 720, 840, 960]
     BUS_L, BUS_C = 610, 645
     b.append(wire(f'M40 {ys[0]}H380', PINK) + num(28, ys[0], 3) + mono(48, ys[0] - 10, 'count = c0', 16, PINK))
-    b.append(wire(f'M{BUS_L} 552V{ys[-1] - 50}', PINK) + wire(f'M700 552H{BUS_L}', PINK) + num(714, 552, 2) + text(734, 558, ov('LOAD'), 16, PINK, MONO))
+    b.append(wire(f'M{BUS_L} 532V{ys[-1] - 50}', PINK) + wire(f'M700 532H{BUS_L}', PINK) + num(714, 532, 2) + text(734, 538, ov('LOAD'), 16, PINK, MONO))
     b.append(wire(f'M{BUS_C} 1040V{ys[0] + 15}', BLUE) + wire(f'M300 1040H{BUS_C}', BLUE) + mono(300, 1032, 'clk', 16, BLUE, weight=700))
     for i, y in enumerate(ys):
         gx, ix, ox = g_xor(390, y); b.append(gx)
