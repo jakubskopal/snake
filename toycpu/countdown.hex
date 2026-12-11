@@ -1,9 +1,9 @@
-// countdown.hex - prints 5 4 3 2 1 0, then halts.
+// countdown.hex - shows 05 04 03 02 01 00 on the display, then halts.
 // Hand-assembled: high nibble = opcode, low nibble = operand.
 // Loaded into the CPU's 16-byte memory with $readmemh.
 @0
 1E  // 0: LDA 14    A = 5
-50  // 1: OUT       print A
+80  // 1: DSP       show A
 75  // 2: JZ  5      if A == 0, go to 5
 3F  // 3: SUB 15    A = A - 1
 61  // 4: JMP 1     go round again

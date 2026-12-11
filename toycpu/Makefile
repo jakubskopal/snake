@@ -1,10 +1,10 @@
 # Simulate the toy CPU with Icarus Verilog (sudo apt install iverilog).
 #
-#   make        run both example programs and check their output
+#   make        run the three example programs and check what they show
 #   make clean
 
-.PHONY: test countdown add clean
-test: countdown add
+.PHONY: test countdown add buttons clean
+test: countdown add buttons
 
 toycpu_tb.vvp: toycpu.v hex7seg.v toycpu_tb.v
 	iverilog -g2005 -Wall -o $@ toycpu_tb.v toycpu.v hex7seg.v
@@ -13,7 +13,11 @@ countdown: toycpu_tb.vvp countdown.hex
 	vvp -n toycpu_tb.vvp +prog=countdown.hex +expect=050403020100 | tee /dev/stderr | tail -1 | grep -q PASS
 
 add: toycpu_tb.vvp add.hex
-	vvp -n toycpu_tb.vvp +prog=add.hex +expect=2A +display=2A | tee /dev/stderr | tail -1 | grep -q PASS
+	vvp -n toycpu_tb.vvp +prog=add.hex +expect=2A | tee /dev/stderr | tail -1 | grep -q PASS
+
+# Button 1 is pressed at clock cycle 20, while the program is waiting.
+buttons: toycpu_tb.vvp buttons.hex
+	vvp -n toycpu_tb.vvp +prog=buttons.hex +press=2 +at=20 +expect=02 | tee /dev/stderr | tail -1 | grep -q PASS
 
 clean:
 	rm -f toycpu_tb.vvp
