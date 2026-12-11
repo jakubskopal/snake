@@ -10,7 +10,7 @@ for (;;) {
   pc = (pc + 1) & 0xF;
   const op = ir >> 4, n = ir & 0xF;   // decode
   switch (op) {                       // execute
-    case 0x0: process.exit();                 // HLT
+    case 0x0: process.exit();                 // HLT, 01 too: n ignored
     case 0x1: a = mem[n]; break;              // LDA
     case 0x2: a = (a + mem[n]) & 0xFF; break; // ADD
     case 0x3: a = (a - mem[n]) & 0xFF; break; // SUB

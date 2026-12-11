@@ -7,7 +7,7 @@
   pc = (pc + 1) &amp; 0xF;
   <span class="k">const</span> op = ir &gt;&gt; 4, n = ir &amp; 0xF;   <span class="c">// decode</span>
   <span class="k">switch</span> (op) {                       <span class="c">// execute</span>
-    <span class="k">case</span> 0x0: process.exit();                 <span class="c">// HLT</span>
+    <span class="k">case</span> 0x0: process.exit();                 <span class="c">// HLT, 01 too: n ignored</span>
     <span class="k">case</span> 0x1: a = mem[n]; <span class="k">break</span>;              <span class="c">// LDA</span>
     <span class="k">case</span> 0x2: a = (a + mem[n]) &amp; 0xFF; <span class="k">break</span>; <span class="c">// ADD</span>
     <span class="k">case</span> 0x3: a = (a - mem[n]) &amp; 0xFF; <span class="k">break</span>; <span class="c">// SUB</span>
