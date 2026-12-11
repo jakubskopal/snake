@@ -29,7 +29,7 @@ execute.
 - `toycpu_tb.v`: the testbench. It loads a program, runs it until `HLT`,
   can press the buttons at a chosen clock cycle, prints a trace, draws the
   display in text, and checks every value the program sent to it.
-- `countdown.hex`: shows 05 04 03 02 01 00; button 0 pauses it, button 1
+- `countdown.hex`: counts down from FF to 00; button 0 pauses it, button 1
   resumes (the example from the slides).
 - `add.hex`: adds 7 and 35, stores the sum with `STA`, shows `2A`.
 - `buttons.hex`: waits for a button press and shows which: 01, 02 or 03.
@@ -44,7 +44,7 @@ Needs [Icarus Verilog](https://steveicarus.github.io/iverilog/)
 
 ```sh
 make -C toycpu        # runs the four tests, fails unless all PASS
-node toycpu/emu.ts    # the TypeScript version: prints 05 04 03 02 01 00
+node toycpu/emu.ts    # the TypeScript version: prints ff fe fd ... 01 00
 ```
 
 To run your own program, write a `.hex` file (one 8-bit value per line in hex,

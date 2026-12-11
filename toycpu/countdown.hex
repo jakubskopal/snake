@@ -1,4 +1,4 @@
-// countdown.hex - shows 05 04 03 02 01 00 on the display, then halts.
+// countdown.hex - shows FF FE FD ... 01 00 on the display, then halts.
 // Button 0 pauses the count, button 1 resumes it.
 // Hand-assembled: high nibble = opcode, low nibble = operand.
 // Addresses and operands are hex. Loaded into the 16-cell memory with $readmemh.
@@ -18,4 +18,4 @@
 70  // C: JZ  0     so resume
 69  // D: JMP 9     otherwise keep waiting
 00  // E: HLT       stop
-05  // F: count, starts at 5
+FF  // F: count, starts at FF
