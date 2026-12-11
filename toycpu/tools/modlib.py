@@ -79,7 +79,8 @@ LINK = {'prefix': 'gates/'}   # where gate symbols link to; '' on the gate pages
 def glink(kind, svg):
     if LINK['prefix'] is None:
         return svg
-    return f'<a class="gl" href="{LINK["prefix"]}{kind}.svg"><title>Inside a {kind.upper()} gate</title>{svg}</a>'
+    name = '2→1 MUX' if kind == 'mux' else kind.upper() + ' gate'
+    return f'<a class="gl" href="{LINK["prefix"]}{kind}.svg"><title>Inside a {name}</title>{svg}</a>'
 
 
 def _ins(x, y, n, h):
@@ -244,7 +245,7 @@ def mux2(x, y, color=TXT, h=110, w=60, labels=('0', '1'), sel_top=False):
          f'stroke="{color}" stroke-width="2.5"/>')
     s += mono(x + 10, y + 34, labels[0], 18, DIM) + mono(x + 10, y + h - 20, labels[1], 18, DIM)
     sel = (x + w / 2, y + 11) if sel_top else (x + w / 2, y + h - 11)
-    return s, (x, y + 28), (x, y + h - 26), sel, (x + w, y + h / 2)
+    return glink('mux', s), (x, y + 28), (x, y + h - 26), sel, (x + w, y + h / 2)
 
 
 def para(x, y, t, width=46, size=22, fill=TXT, lh=1.4, font=SANS):
@@ -298,7 +299,7 @@ def page(title, chips_line, sub, body, notes, W=1920, H=1080, notes_x=1340, back
             pre, name = item
             s.append(chip_label(x, 112, name, pre)); x += 12 * len(pre) + 24 + 10 * len(str(PINS[name])) + 12 * len(name) + 10 + 11 * len(MN[name]) + 8
     s.append(text(60, 148, esc(sub), 22, DIM))
-    s.append(f'<style>a.gl{{cursor:pointer}}a.gl:hover path,a.gl:hover circle{{stroke:{PINK}}}</style>')
+    s.append(f'<style>a.gl{{cursor:pointer}}a.gl:hover path,a.gl:hover circle,a.gl:hover rect{{stroke:{PINK}}}</style>')
     s.append(f'<a href="{back[0]}">' + text(W - 60, 72, back[1], 24, PINK, SANS, 'end', 700) + '</a>')
     s.append(body)
     y = 200

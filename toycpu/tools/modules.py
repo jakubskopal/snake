@@ -113,7 +113,7 @@ def mux_module(title, chips, sub, a_from, b_from, s_num, s_when, out_to, bits, c
     b.append(text(60, 200, 'The module', 26, INK, HEAD, weight=700))
     b.append(arrow_in(60, 270, 296, f'A: {a_from}') + wmark(270, 270, bits, side='down'))
     b.append(arrow_in(60, 350, 296, f'B: {b_from}') + wmark(270, 350, bits, side='down'))
-    b.append(box(300, 230, 240, 160, title.split(' (')[0], chip_note, TEAL, tsize=22))
+    b.append(glink('mux', box(300, 230, 240, 160, title.split(' (')[0], chip_note, TEAL, tsize=22)))
     b.append(wire('M420 450V394', PINK, arrow=True) + num(420, 466, s_num) + mono(442, 472, f'S: {s_when}', 19, PINK))
     b.append(wire('M540 310H700', DIM, arrow=True) + mono(552, 300, 'Y', 19, DIM) + wmark(620, 310, bits) + mono(712, 316, out_to, 19, DIM))
     # one bit
