@@ -1,9 +1,9 @@
 // toycpu.v - a toy 8-bit CPU, small enough to read in one sitting.
 //
-// One instruction = one byte:  [ opcode : 4 bits | operand : 4 bits ]
-// 16 bytes of memory hold both the program and its data.
+// One instruction = 8 bits:  [ opcode : 4 bits | operand : 4 bits ]
+// 16 memory cells of 8 bits hold both the program and its data.
 //
-//   op  name    what it does            (n = the operand, 0..15; [n] = the byte at address n)
+//   op  name    what it does            (n = the operand, 0..F; [n] = the value at address n)
 //   0   HLT     stop
 //   1   LDA [n] A = mem[n]
 //   2   ADD [n] A = A + mem[n]
@@ -35,10 +35,10 @@ module toycpu (
     reg [1:0] b;                // button latches (74x74)
     reg       execute;          // 0 = FETCH, 1 = EXECUTE (74x74)
 
-    // ---- decode: just slicing the byte into two fields ----
+    // ---- decode: just slicing the instruction into two fields ----
     wire [3:0] op = ir[7:4];
     wire [3:0] n  = ir[3:0];
-    wire [7:0] m  = mem[n];     // the operand byte, for LDA/ADD/SUB
+    wire [7:0] m  = mem[n];     // the value at [n], for LDA/ADD/SUB
 
     // A press sets its latch at once, without waiting for the clock
     // (the 74x74's preset pin), so B as read is "latched or pressed now".
@@ -58,7 +58,7 @@ module toycpu (
             b <= b_now;                 // remember presses, halted or not
             if (!halted) begin
                 if (!execute) begin
-                    // FETCH: read the byte PC points at, and step PC on.
+                    // FETCH: read the instruction PC points at, and step PC on.
                     ir      <= mem[pc];
                     pc      <= pc + 1;
                     execute <= 1;

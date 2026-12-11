@@ -102,7 +102,7 @@ def memory():
         'During BTN, ~CS~ goes high: the buffers let go of ~O~ (high impedance) and the 74x244 drives that node instead, so the buttons reach the data lines through the same inverters.',
     ]
     return page('Memory', [('2 × ', '74x189'), ' + ', ('2 × ', '74x04')],
-                'Sixteen bytes you can write and read back, addressed by 4 bits.', ''.join(b), notes)
+                'Sixteen 8-bit cells you can write and read back, addressed by 4 bits.', ''.join(b), notes)
 
 
 # =============================================================== shared: 74x157 mux
@@ -157,7 +157,7 @@ def amux():
     body = mux_module('A input mux', None, None, 'data lines', 'adder', 7, 'ADD or SUB', '→ A register', 8, '8 bits')
     notes = ['# How it works',
              'The same switch as the address mux, **Y = A·S̄ + B·S**, eight bits wide: two 74x157 chips side by side, each doing 4 bits, with one shared S.',
-             'A is the **data lines** (a byte from memory, or the buttons during BTN). B is the **adder** output. S is wire ⑦ from Control: 1 for ADD and SUB, 0 otherwise.',
+             'A is the **data lines** (a value from memory, or the buttons during BTN). B is the **adder** output. S is wire ⑦ from Control: 1 for ADD and SUB, 0 otherwise.',
              'So LDA and BTN put the data lines into A, and ADD and SUB put the sum there. Which one actually gets stored is decided by A’s own load signal ⑧, not by this mux.',
              'Both 74x157 enables ~G~ are tied to ground.']
     return page('A input mux', [('2 × ', '74x157')], 'Picks what register A will load: the data lines or the adder.', body, notes)
@@ -219,7 +219,7 @@ REG_NOTES = [
 def ir():
     body = reg_module('IR', 'data lines', 6, 'EXECUTE', ['bits 4–7: opcode → Control', 'bits 0–3: n → PC, address mux'])
     notes = ['# How it works'] + REG_NOTES + [
-        'For the IR, ~E~ is wire ⑥: the EXECUTE flip-flop itself. It is low in FETCH, so at the end of FETCH the IR loads the instruction byte; in EXECUTE it holds it.']
+        'For the IR, ~E~ is wire ⑥: the EXECUTE flip-flop itself. It is low in FETCH, so at the end of FETCH the IR loads the instruction; in EXECUTE it holds it.']
     return page('IR: instruction register', [('', '74x377')], 'Holds the instruction being executed: its opcode and its operand n.', body, notes)
 
 
@@ -332,7 +332,7 @@ def adder():
     b.append(mono(1060 - 3 * 125 - 12, 1050, '↑ C4 of the first 74x283 feeds C0 of the second', 16, DIM))
     notes = ['# How it works',
              'A **full adder** adds three bits: a, b and the carry from the bit below. The sum bit is **a ⊕ b ⊕ c** (two XORs), and it carries when at least two inputs are 1: **a·b + (a⊕b)·c**.',
-             'Eight full adders in a chain add two bytes. One 74x283 is four of them; two chips make eight, the first one’s carry out feeding the second one’s carry in. (Inside, the chip computes its carries with faster look-ahead logic, but the result is the same.)',
+             'Eight full adders in a chain add two 8-bit numbers. One 74x283 is four of them; two chips make eight, the first one’s carry out feeding the second one’s carry in. (Inside, the chip computes its carries with faster look-ahead logic, but the result is the same.)',
              '**Subtraction** reuses the adder: a − m = a + (inverted m) + 1. With wire ⑩ SUB = 1, each 74x86 XOR flips its m bit, and SUB also goes into the first carry in, giving the + 1. With SUB = 0 the XORs pass m unchanged and it adds.',
              'There is no clock: the sum is always there, a few tens of nanoseconds after a or m change. Only ADD and SUB let A store it.']
     return page('Adder', [('2 × ', '74x283'), ' + ', ('2 × ', '74x86')], 'Always computing a + m, or a − m when SUB is on.', ''.join(b), notes)

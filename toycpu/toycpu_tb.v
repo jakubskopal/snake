@@ -4,10 +4,11 @@
 //   vvp toycpu_tb.vvp +prog=countdown.hex +expect=050403020100
 //   vvp toycpu_tb.vvp +prog=add.hex +expect=2A
 //   vvp toycpu_tb.vvp +prog=buttons.hex +press=2 +at=20 +expect=02
+//   vvp toycpu_tb.vvp +prog=countdown.hex +press=1 +at=40 +press2=2 +at2=120 +expect=...
 //
 // +expect is every value DSP sends to the display, in hex, two digits each.
 // +press=M holds the buttons in bit mask M (1, 2 or 3) for a few clock
-// cycles, starting at cycle +at (default 20).
+// cycles, starting at cycle +at (default 20); +press2 and +at2 a second time.
 // Prints a trace of every instruction, draws the display, and PASS or FAIL.
 
 `timescale 1ns/1ns
@@ -29,11 +30,11 @@ module toycpu_tb;
     reg [8*64-1:0] prog;
     reg [8*64-1:0] expect_s;
     reg [7:0] got [0:31];
-    integer   ngot = 0, i, cycles = 0, press = 0, at = 20;
+    integer   ngot = 0, i, cycles = 0, press = 0, at = 20, press2 = 0, at2 = 0;
     reg [7:0] want;
     reg ok;
 
-    // Mnemonic of an instruction byte, for the trace.
+    // Mnemonic of an instruction, for the trace.
     function [8*3-1:0] name(input [3:0] op);
         case (op)
             0: name = "HLT"; 1: name = "LDA"; 2: name = "ADD"; 3: name = "SUB";
@@ -51,6 +52,11 @@ module toycpu_tb;
             $display("  -- button press: %b --", press[1:0]);
         end
         if (press != 0 && cycles == at + 4) btn <= 0;
+        if (press2 != 0 && cycles == at2) begin
+            btn <= press2;
+            $display("  -- button press: %b --", press2[1:0]);
+        end
+        if (press2 != 0 && cycles == at2 + 4) btn <= 0;
     end
 
     // Trace: one line per instruction, printed just after it executes.
@@ -61,14 +67,16 @@ module toycpu_tb;
     end
     always @(negedge clk) if (pending) begin
         pending = 0;
-        if (iir[7:4] == 5)
-            $display("  %2d: %h  %s      A=%3d   <- buttons", ipc, iir, name(iir[7:4]), cpu.a);
-        else if (iir[7:4] == 8)
-            $display("  %2d: %h  %s      A=%3d   -> display", ipc, iir, name(iir[7:4]), cpu.a);
-        else if (iir[7:4] == 0)
-            $display("  %2d: %h  %s      A=%3d", ipc, iir, name(iir[7:4]), cpu.a);
-        else
-            $display("  %2d: %h  %s %2d   A=%3d", ipc, iir, name(iir[7:4]), iir[3:0], cpu.a);
+        case (iir[7:4])
+            0, 9, 10, 11, 12, 13, 14, 15:
+               $display("   %h: %h  %s       A=%3d", ipc, iir, name(iir[7:4]), cpu.a);
+            5: $display("   %h: %h  %s       A=%3d   <- buttons", ipc, iir, name(iir[7:4]), cpu.a);
+            8: $display("   %h: %h  %s       A=%3d   -> display", ipc, iir, name(iir[7:4]), cpu.a);
+            1, 2, 3, 4:                                  // memory operand: [n]
+               $display("   %h: %h  %s [%h]   A=%3d", ipc, iir, name(iir[7:4]), iir[3:0], cpu.a);
+            default:                                     // JMP n, JZ n
+               $display("   %h: %h  %s %h     A=%3d", ipc, iir, name(iir[7:4]), iir[3:0], cpu.a);
+        endcase
     end
 
     initial begin
@@ -76,6 +84,8 @@ module toycpu_tb;
         if (!$value$plusargs("expect=%s", expect_s)) expect_s = "050403020100";
         if (!$value$plusargs("press=%d", press)) press = 0;
         if (!$value$plusargs("at=%d", at)) at = 20;
+        if (!$value$plusargs("press2=%d", press2)) press2 = 0;
+        if (!$value$plusargs("at2=%d", at2)) at2 = 0;
         $readmemh(prog, cpu.mem);
         $display("program %0s", prog);
 
