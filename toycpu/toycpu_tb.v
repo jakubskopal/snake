@@ -1,7 +1,7 @@
 // toycpu_tb.v - testbench: load a program, clock the CPU, press buttons,
 // and collect what it shows on the display.
 //
-//   vvp toycpu_tb.vvp +prog=countdown.hex +expect=050403020100
+//   vvp toycpu_tb.vvp +prog=countdown.hex +expect=FFFEFD...0100   (all 256 values)
 //   vvp toycpu_tb.vvp +prog=add.hex +expect=2A
 //   vvp toycpu_tb.vvp +prog=buttons.hex +press=2 +at=20 +expect=02
 //   vvp toycpu_tb.vvp +prog=countdown.hex +press=1 +at=40 +press2=2 +at2=120 +expect=...
@@ -28,8 +28,8 @@ module toycpu_tb;
     always #5 clk = ~clk;                      // 100 MHz, not that it matters
 
     reg [8*64-1:0] prog;
-    reg [8*64-1:0] expect_s;
-    reg [7:0] got [0:31];
+    reg [8*600-1:0] expect_s;   // up to 300 values
+    reg [7:0] got [0:299];
     integer   ngot = 0, i, cycles = 0, press = 0, at = 20, press2 = 0, at2 = 0;
     reg [7:0] want;
     reg ok;
@@ -63,7 +63,7 @@ module toycpu_tb;
     reg [3:0] ipc;  reg [7:0] iir;  reg pending = 0;
     always @(posedge clk) if (!reset && cpu.execute && !halted) begin
         ipc = cpu.pc - 1;  iir = cpu.ir;  pending = 1;
-        if (disp_we) begin got[ngot] = cpu.a; ngot = ngot + 1; end
+        if (disp_we && ngot < 300) begin got[ngot] = cpu.a; ngot = ngot + 1; end
     end
     always @(negedge clk) if (pending) begin
         pending = 0;
@@ -81,7 +81,7 @@ module toycpu_tb;
 
     initial begin
         if (!$value$plusargs("prog=%s", prog)) prog = "countdown.hex";
-        if (!$value$plusargs("expect=%s", expect_s)) expect_s = "050403020100";
+        if (!$value$plusargs("expect=%s", expect_s)) expect_s = "";
         if (!$value$plusargs("press=%d", press)) press = 0;
         if (!$value$plusargs("at=%d", at)) at = 20;
         if (!$value$plusargs("press2=%d", press2)) press2 = 0;
@@ -90,11 +90,15 @@ module toycpu_tb;
         $display("program %0s", prog);
 
         #12 reset = 0;
-        wait (halted || cycles >= 1000);
+        wait (halted || cycles >= 20000);
         #6;
 
         $write("shown  :");
-        for (i = 0; i < ngot; i = i + 1) $write(" %h", got[i]);
+        // A long run shows its first 6 and last 4 values.
+        for (i = 0; i < ngot; i = i + 1)
+            if (ngot <= 12 || i < 6 || i >= ngot - 4) $write(" %h", got[i]);
+            else if (i == 6) $write(" ..");
+        if (ngot > 12) $write("   (%0d values)", ngot);
         $display("   (%0d clock cycles)", cycles);
 
         // Compare with +expect: walk its hex digits from the right.
