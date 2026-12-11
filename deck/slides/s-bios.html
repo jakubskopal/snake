@@ -1,0 +1,12 @@
+<section id="s-bios"><p class="eyebrow">Snippet 1 / 5 · src/lib/vga.inc:33</p><h2>Calling the BIOS: arguments in registers</h2><div class="pair"><div class="asmcol"><p class="label">Machine code · Assembly</p><pre class="code bytes">          vga_init:
+<span class="hx">50</span>          push ax          <span class="c">; save AX on the stack</span>
+<span class="hx">B8 13 00</span>    mov  ax, 0x0013  <span class="c">; AH = 00h “set mode”, AL = 13h</span>
+<span class="hx">CD 10</span>       int  0x10        <span class="c">; call the BIOS video service</span>
+<span class="hx">58</span>          pop  ax          <span class="c">; restore AX</span>
+<span class="hx">C3</span>          ret              <span class="c">; back to the caller</span></pre></div><div class="tscol"><p class="label">C</p><pre class="code"><span class="k">void</span> vga_init(<span class="k">void</span>) {
+    <span class="k">uint16_t</span> saved = ax;
+    ah = 0x00;     <span class="c">// set video mode</span>
+    al = 0x13;     <span class="c">// 320×200, 256 colours</span>
+    bios_video();  <span class="c">// int 0x10</span>
+    ax = saved;
+}</pre><p class="note">No parameter list: caller and callee just agree which register holds what.</p><p class="note">One <span class="mono">mov ax, 0x0013</span> sets AH and AL at once.</p><p class="note">The stack is a manual save slot: <span class="mono">push</span> then <span class="mono">pop</span>, in reverse order.</p></div></div><aside>Simplest real code in the game: switch the screen to 320×200 graphics. The BIOS is a library of routines in ROM; int 0x10 calls the video one. Arguments are not passed, they are left in registers. Push/pop keeps the function polite: whatever was in AX before, it is there again after. Left column: the bytes NASM actually produced for each line, as they sit in snake.img. push ax is a single byte, 50. mov ax, 0x0013 is B8 (“mov ax, immediate”) followed by 13 00: the value, low byte first. The CPU only ever sees the bytes; the mnemonics are for us.</aside></section>

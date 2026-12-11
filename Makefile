@@ -6,7 +6,8 @@
 #   make run      boot it in QEMU (window if there is a display, else curses)
 #   make test     boot it headless and check the greeting arrives on serial
 #   make debug    boot it stopped, waiting for GDB on :1234
-#   make web      build build/web/, a browser version running on v86
+#   make web      build build/web/, a browser version running on v86, plus
+#                 the slide deck (deck/) at build/web/deck/
 #   make serve    serve build/web/ on http://localhost:8086
 #   make clean    remove build/
 # ---------------------------------------------------------------------------
@@ -85,7 +86,9 @@ debug: $(IMG)
 # not let a file:// page fetch the image.
 WEB := $(BUILD)/web
 
-web: $(WEB)/index.html $(WEB)/snake.img
+DECK := $(shell find deck -type f)
+
+web: $(WEB)/index.html $(WEB)/snake.img $(WEB)/deck/index.html
 
 $(WEB)/index.html: web/index.html | $(BUILD)
 	@mkdir -p $(WEB)
@@ -94,6 +97,12 @@ $(WEB)/index.html: web/index.html | $(BUILD)
 $(WEB)/snake.img: $(IMG)
 	@mkdir -p $(WEB)
 	cp $< $@
+
+# The slide deck is static files: copy the whole directory.
+$(WEB)/deck/index.html: $(DECK) | $(BUILD)
+	@mkdir -p $(WEB)
+	rm -rf $(WEB)/deck
+	cp -r deck $(WEB)/deck
 
 serve: web
 	@echo "open http://localhost:8086/"

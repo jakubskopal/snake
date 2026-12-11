@@ -1,0 +1,24 @@
+<section id="s-branch"><p class="eyebrow">Snippet 3 / 5 · src/lib/snake.inc:338</p><h2>if and switch: compare, then jump</h2><div class="pair"><div class="asmcol"><p class="label">Machine code · Assembly (shortened)</p><pre class="code bytes">                snake_turn:     <span class="c">; AL = key pressed</span>
+<span class="hx">3C 61</span>             cmp  al, 'a'
+<span class="hx">74 27</span>             jz   .left    <span class="c">; also: je</span>
+<span class="hx">3C 77</span>             cmp  al, 'w'
+<span class="hx">74 09</span>             jz   .up      <span class="c">; also: je</span>
+                  <span class="c">; ... 's' and 'd' the same way</span>
+                .ignore:
+<span class="hx">C3</span>                ret
+
+                .left:
+<span class="hx">80 3E 9A 82 04</span>    cmp  byte [snake_direction], RIGHT
+<span class="hx">74 DE</span>             jz   .ignore  <span class="c">; can't reverse (also: je)</span>
+<span class="hx">C6 06 9A 82 03</span>    mov  byte [snake_direction], LEFT
+<span class="hx">C3</span>                ret</pre></div><div class="tscol"><p class="label">C</p><pre class="code"><span class="k">uint8_t</span> dir;  <span class="c">// snake_direction</span>
+
+<span class="k">void</span> snake_turn(<span class="k">uint8_t</span> key) {
+    <span class="k">switch</span> (key) {
+    <span class="k">case</span> 'a':
+        <span class="k">if</span> (dir == RIGHT) <span class="k">return</span>;
+        dir = LEFT;
+        <span class="k">return</span>;
+    <span class="k">case</span> 'w': <span class="c">// …</span>
+    }
+}</pre><div class="mem"><p class="mt">Globals are just addresses · DS</p><div class="mvars"><div class="mvrow"><div class="mvaddr">829A</div><div class="mvcells"><div class="mvb">04</div></div><div class="mvname"><b>snake_direction</b> = 4 (RIGHT)</div></div><div class="mvrow"><div class="mvaddr">829B</div><div class="mvcells"><div class="mvb">01</div><div class="mvb">00</div></div><div class="mvname"><b>snake_head_position</b> = 1</div></div></div></div></div></div><aside>Memory box: real addresses from the assembled binary. A global variable is just a named address: byte [snake_direction] means "the one byte at 829A". The word after it is stored low byte first, so 01 00 is 1. cmp subtracts, throws the result away and keeps only FLAGS; jz jumps if it was zero, so if equal: that is why it is also spelled je. This is a switch statement compiled by hand. The pair cmp + jz is the assembly if. Point out that the ZF flag from the FLAGS register on the diagram slide is what connects the two instructions. The 'byte' keyword is needed because memory has no types: the assembler can't know whether we mean one byte or two. Bytes: the address of snake_direction shows up inside the instruction as 9A 82, which is 829A low byte first, and the constants RIGHT and LEFT are just 04 and 03 at the end. In the source they are named SNAKE_DIRECTION_RIGHT and SNAKE_DIRECTION_LEFT.</aside></section>

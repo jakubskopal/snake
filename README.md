@@ -63,7 +63,7 @@ QEMU monitor, then type `quit`.
 | `make run-curses` | boot with the text screen in this terminal |
 | `make test` | boot headless, grep COM1 for the greeting |
 | `make debug` | boot halted, GDB stub on `:1234` |
-| `make web` | build `build/web/`, the browser version |
+| `make web` | build `build/web/`, the browser version and the slide deck |
 | `make serve` | build it and serve it on http://localhost:8086 |
 | `make clean` | delete `build/` |
 
@@ -88,6 +88,15 @@ The page adds on-screen direction buttons for touch screens and a
 **Restart** button, since game over halts the machine. The status line under
 the screen shows what the guest writes to COM1.
 
+## Slides
+
+**https://jakubskopal.github.io/snake/deck/** — a talk that teaches 8086
+assembly to TypeScript/Dart/Kotlin/Java developers, using this game's source
+as the examples. Arrow keys or click to move, **N** shows speaker notes,
+**F** goes full screen. The deck lives in [`deck/`](deck/): `deck.json` sets
+the order, each slide is a fragment in `deck/slides/`, and
+[`deck/index.html`](deck/index.html) is a small standalone viewer.
+
 ## Layout
 
 ```
@@ -99,6 +108,7 @@ src/lib/drawing.inc board matrix and 8×8 sprite renderer
 src/lib/snake.inc   game logic: movement, turning, apple/cake spawning
 src/lib/kb.inc      keyboard (INT 16h), tick pacing (INT 1Ah), RNG
 web/index.html      browser version, booted by v86
+deck/               slide deck (served at /deck/)
 Makefile            build, run, test, web
 run.sh              every QEMU flag lives here
 ```

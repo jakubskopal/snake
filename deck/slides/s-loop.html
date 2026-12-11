@@ -1,0 +1,21 @@
+<section id="s-loop"><p class="eyebrow">Snippet 2 / 5 · src/lib/serial.inc:104</p><h2>Loops and pointers: printing a string</h2><div class="pair"><div class="asmcol"><p class="label">Machine code · Assembly</p><pre class="code bytes">          serial_puts:
+<span class="hx">56</span>          push si
+<span class="hx">50</span>          push ax
+          .next:
+<span class="hx">8A 04</span>       mov  al, [si]     <span class="c">; AL = memory[SI]</span>
+<span class="hx">84 C0</span>       test al, al       <span class="c">; is it 0?</span>
+<span class="hx">74 06</span>       jz   .done        <span class="c">; yes: finished (also: je)</span>
+<span class="hx">E8 E9 FF</span>    call serial_putc  <span class="c">; send AL</span>
+<span class="hx">46</span>          inc  si           <span class="c">; SI++</span>
+<span class="hx">EB F4</span>       jmp  .next        <span class="c">; go round again</span>
+          .done:
+<span class="hx">58</span>          pop  ax
+<span class="hx">5E</span>          pop  si
+<span class="hx">C3</span>          ret</pre></div><div class="tscol"><p class="label">C</p><pre class="code"><span class="k">void</span> serial_puts(<span class="k">uint8_t</span> *si) {
+    <span class="k">for</span> (;;) {
+        <span class="k">uint8_t</span> al = *si;
+        <span class="k">if</span> (al == 0) <span class="k">break</span>;
+        serial_putc(al);
+        si++;
+    }
+}</pre><div class="mem"><p class="mt"><b>msg_hello</b> at DS:7E73</p><div class="mrow"><div class="b">H</div><div class="b">e</div><div class="b">l</div><div class="b">l</div><div class="b">o</div><div class="b">,</div><div class="b">␣</div><div class="b">W</div><div class="b">o</div><div class="b">r</div><div class="b">l</div><div class="b">d</div><div class="b">!</div><div class="b lo">0D</div><div class="b lo">0A</div><div class="b z">00</div></div><div class="prow"><div class="p">↑&nbsp;SI,&nbsp;then&nbsp;SI+1,&nbsp;SI+2&nbsp;…</div><div class="p"></div><div class="p"></div><div class="p"></div><div class="p"></div><div class="p"></div><div class="p"></div><div class="p"></div><div class="p"></div><div class="p"></div><div class="p"></div><div class="p"></div><div class="p"></div><div class="p"></div><div class="p"></div><div class="p">↑</div></div></div><p class="note"><span class="mono">[si]</span> means “the byte at address SI”: SI is a pointer.</p></div></div><aside>Memory box: these are the real bytes of msg_hello in the assembled binary, at DS:7E73 (DS = 0, and main.asm is loaded at 7E00). A string is just bytes ending in 0, as in C; 0D 0A is carriage return + line feed for the serial terminal. A loop is a jump backwards; break is a jump forwards. Called from main with SI pointing at "Hello, World!". New ideas: square brackets read memory, labels are jump targets, and a while loop is nothing more than a conditional jump out and an unconditional jump back. call/ret is how functions work: call pushes the return address onto the stack, ret pops it into IP. Bytes: jumps store a distance, not an address. jz .done is 74 06, “skip 6 bytes forward”; jmp .next is EB F4, F4 = −12, so jump back 12 bytes. call serial_putc is E8 E9 FF: distance −23.</aside></section>

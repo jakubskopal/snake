@@ -1,0 +1,8 @@
+<section id="loop"><p class="eyebrow">The one idea</p><h2>A CPU is an interpreter, built in silicon</h2><div class="split"><pre class="code"><span class="k">uint16_t</span> ip = 0;               <span class="c">// instruction pointer</span>
+
+<span class="k">for</span> (;;) {
+    <span class="k">uint8_t</span> op = memory[ip];   <span class="c">// fetch</span>
+    <span class="k">instr_t</span> in = decode(op);   <span class="c">// decode</span>
+    ip += in.length;
+    execute(&amp;in);              <span class="c">// execute</span>
+}</pre><div class="steps"><div class="step"><h3>Fetch</h3><p>Read the next bytes from memory, at the address in IP.</p></div><div class="step"><h3>Decode</h3><p>Work out which instruction those bytes are: <span class="mono">B8 05 00</span> means <span class="mono">mov ax, 5</span>.</p></div><div class="step"><h3>Execute</h3><p>Do it: move a number, add, compare, or jump by changing IP.</p></div></div></div><p class="kicker">No types, no objects, no garbage collector. Just bytes and this loop, forever.</p><aside>This is the most important slide. Everyone here has written an interpreter loop or seen one. The CPU is exactly that, in hardware. A program is just bytes in memory; IP points at the next one. A jump or an if is just an instruction that writes to IP. Function calls, loops and objects are patterns we build on top with these few operations.</aside></section>

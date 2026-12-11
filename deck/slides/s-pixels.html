@@ -1,0 +1,26 @@
+<section id="s-pixels"><p class="eyebrow">Snippet 5 / 5 · src/lib/drawing.inc:62</p><h2>Drawing: copy memory onto the screen</h2><div class="pair"><div class="asmcol"><p class="label">Machine code · Assembly (inner loop of draw_board)</p><pre class="code bytes" style="transform:translate(0, 15px)">             .next_matrix_column:
+<span class="hx">31 DB</span>          xor  bx, bx
+<span class="hx">3E 8A 1C</span>       mov  bl, [ds:si]    <span class="c">; BX = cell = sprite #</span>
+<span class="hx">C1 E3 06</span>       shl  bx, 6          <span class="c">; ×64 (also: sal)</span>
+<span class="hx">01 C3</span>          add  bx, ax         <span class="c">; + row inside the sprite</span>
+<span class="hx">81 C3 37 7F</span>    add  bx, sprites    <span class="c">; BX -&gt; 8 pixels to copy</span>
+<span class="hx">66 8B 17</span>       mov  edx, [bx]      <span class="c">; read 4 pixels</span>
+<span class="hx">26 66 89 15</span>    mov  [es:di], edx   <span class="c">; write to the screen</span>
+<span class="hx">83 C7 04</span>       add  di, 4
+<span class="hx">83 C3 04</span>       add  bx, 4
+<span class="hx">66 8B 17</span>       mov  edx, [bx]      <span class="c">; next 4 pixels</span>
+<span class="hx">26 66 89 15</span>    mov  [es:di], edx
+<span class="hx">83 C7 05</span>       add  di, 4 + SPACE  <span class="c">; skip the 1-pixel gap</span>
+<span class="hx">46</span>             inc  si             <span class="c">; next cell</span>
+<span class="hx">49</span>             dec  cx
+<span class="hx">75 D7</span>          jnz  .next_matrix_column  <span class="c">; also: jne</span></pre></div><div class="tscol"><p class="label">C</p><pre class="code"><span class="k">uint8_t</span> sprites[8][64];
+<span class="k">uint8_t</span>  *si;  <span class="c">// board  (DS)</span>
+<span class="k">uint8_t</span>  *di;  <span class="c">// screen (ES)</span>
+<span class="k">uint16_t</span>  ax;  <span class="c">// row in sprite: 0, 8 … 56</span>
+<span class="k">uint16_t</span>  cx;  <span class="c">// cells left in this row</span>
+<span class="k">for</span> (; cx != 0; cx--) {
+    <span class="k">uint8_t</span> *p = &amp;sprites[*si][ax];
+    memcpy(di, p, 8);  <span class="c">// 2 × uint32_t</span>
+    di += 8 + SPACE;
+    si++;
+}</pre><div class="mem mem2"><div><p class="mt"><b>board</b> · DS:SI</p><div class="mrow"><div class="b">05</div><div class="b">05</div><div class="b">04</div><div class="b">00</div><div class="b">06</div><div class="b">00</div></div><div class="prow"><div class="p">↑&nbsp;SI</div><div class="p"></div><div class="p"></div><div class="p"></div><div class="p"></div><div class="p"></div></div></div><div><p class="mt"><b>screen</b> · ES:DI (A000)</p><div class="mrow"><div class="b px c02">02</div><div class="b px c02">02</div><div class="b px c02">02</div><div class="b px c0a">0A</div><div class="b px c0a">0A</div><div class="b px c02">02</div><div class="b px c02">02</div><div class="b px c02">02</div><div class="b px c00">00</div></div><div class="prow"><div class="p">↑&nbsp;DI</div><div class="p"></div><div class="p"></div><div class="p"></div><div class="p"></div><div class="p"></div><div class="p"></div><div class="p"></div><div class="p">gap</div></div></div></div></div></div><aside>Memory box: left, one row of the board, one byte per cell: 05 = tail, 04 = head facing right, 06 = apple, 00 = empty. Right, what one tail cell becomes on screen: row 0 of sprite 5, eight colour bytes (02 green, 0A light green) and a 1-pixel gap. DS points at our data, ES at video memory (A000): reads come from one, writes go to the other. mov edx, [bx] moves 4 bytes, so 4 pixels, in one go. Everything comes together: segments, pointers, a nested loop and arithmetic on addresses. The board byte (0 to 7) picks one of eight 8×8 sprites, so shl bx, 6 multiplies by 64 to find it. Writing to ES:DI is drawing: there is no graphics API, the screen simply is memory at A0000. EDX is a 32-bit register, a 386 extension, which is why the README says the game needs a 386. Bytes: 66 in front of mov edx is the operand-size prefix that turns a 16-bit instruction into a 32-bit one on a 386; 26 is the ES segment override prefix. So 26 66 89 15 reads “ES:, 32-bit, mov [di], edx”.</aside></section>

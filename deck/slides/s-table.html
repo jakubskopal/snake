@@ -1,0 +1,22 @@
+<section id="s-table"><p class="eyebrow">Snippet 4 / 5 · src/lib/snake.inc:275</p><h2>Arrays: a lookup table, by hand</h2><div class="pair"><div class="asmcol"><p class="label">Machine code · Assembly (wrap-around code left out)</p><pre class="code bytes"><span class="hx">31 D2</span>          xor  dx, dx    <span class="c">; DX = 0</span>
+<span class="hx">8D 36 A1 82</span>    lea  si, [snake_direction_step_table]
+<span class="hx">8A 16 9A 82</span>    mov  dl, [snake_direction]  <span class="c">; DX = 1..4</span>
+<span class="hx">D1 E2</span>          shl  dx, 1     <span class="c">; ×2, words (also: sal)</span>
+<span class="hx">01 D6</span>          add  si, dx    <span class="c">; SI -&gt; table[dir]</span>
+<span class="hx">8B 14</span>          mov  dx, [si]  <span class="c">; DX = the step</span>
+               <span class="c">; ...</span>
+<span class="hx">01 D3</span>          add  bx, dx    <span class="c">; head += step</span>
+<span class="hx">89 1E 9B 82</span>    mov  [snake_head_position], bx
+
+             snake_direction_step_table:
+<span class="hx">00 00</span>          dw   0         <span class="c">; -</span>
+<span class="hx">EC FF</span>          dw   -20       <span class="c">; up</span>
+<span class="hx">14 00</span>          dw   20        <span class="c">; down</span>
+<span class="hx">FF FF</span>          dw   -1        <span class="c">; left</span>
+<span class="hx">01 00</span>          dw   1         <span class="c">; right</span></pre></div><div class="tscol"><p class="label">C</p><pre class="code"><span class="k">const</span> <span class="k">int16_t</span> step[] = {
+    0, -20, 20, -1, 1
+};
+<span class="k">uint8_t</span>  dir;
+<span class="k">uint16_t</span> head;
+
+head += step[dir];</pre><div class="mem"><p class="mt"><b>step table</b> at DS:82A1 · dir = 1 (up)</p><div class="prow top"><div class="p">+0</div><div class="p"></div><div class="p gs">+2</div><div class="p"></div><div class="p gs">+4</div><div class="p"></div><div class="p gs">+6</div><div class="p"></div><div class="p gs">+8</div><div class="p"></div></div><div class="mrow"><div class="b">00</div><div class="b">00</div><div class="b z gs">EC</div><div class="b z">FF</div><div class="b gs">14</div><div class="b">00</div><div class="b gs">FF</div><div class="b">FF</div><div class="b gs">01</div><div class="b">00</div></div><div class="prow val"><div class="p">0</div><div class="p"></div><div class="p gs">−20</div><div class="p"></div><div class="p gs">20</div><div class="p"></div><div class="p gs">−1</div><div class="p"></div><div class="p gs">1</div><div class="p"></div></div></div><p class="note">C scales <span class="mono">step[dir]</span> by <span class="mono">sizeof(int16_t)</span>; here you do it: <span class="mono">shl dx, 1</span>.</p></div></div><aside>Memory box: the real bytes of the table at DS:82A1. Each entry is a 2-byte word, stored low byte first (little-endian): −20 is FFEC, so it appears as EC FF. With dir = 1 (up), SI = 82A1 + 1×2 = 82A3, and mov dx, [si] reads EC FF as FFEC = −20. The 20×20 board is one flat array of 400 cells, so "up" is −20. lea loads an address: si = &amp;step[0]. The table is five dw lines, as in the source (which writes ±MATRIX_WIDTH for ±20). Its bytes on the left are exactly the bytes in the memory box: data and code are both just bytes in the same memory. This is the jump from "variables" to "data structures": there is no array type, only a start address, an element size and multiplication. Also a nice design point: a table instead of four if-branches. The real snake_step also handles wrapping around the board edges, which is left out here.</aside></section>
