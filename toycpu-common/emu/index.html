@@ -58,6 +58,9 @@
   svg.jumps { position:absolute; left:0; top:0; width:40px; height:100%; overflow:visible; pointer-events:none; }
   svg.jumps path { fill:none; stroke:var(--amb); stroke-width:1.5; opacity:.45; }
   svg.jumps path.now { opacity:1; stroke-width:2.2; }
+  .about code { font:14px var(--mono); white-space:nowrap; }
+  .about code.i { color:#E8E4DA; } .about code.l { color:var(--amb); } .about code.h { color:var(--teal); }
+  .about code.a { color:var(--dim); } .about code.r { color:var(--amb); font-weight:700; }
   .about { font-size:14px; color:#C9D1DE; margin:14px 0 0; line-height:1.5; }
   table.mem tr.pc td { background:#2A3346; }
   table.mem tr.wr td.hx { color:var(--pink); }
@@ -130,13 +133,14 @@ const VARIANTS = {
            labels: { 0: 'loop', 9: 'pause', 0xE: 'stop' }, data: [0xF],
            comments: ['a = count', 'show it', 'zero? stop', 'a = a - 1', 'count = a', 'a = buttons', 'RED: 1 - 1 = 0', 'pause',
                       'count on', 'a = buttons', '', 'GREEN: 2 - 1 - 1 = 0', 'resume', 'keep waiting', '', 'count'],
-           about: 'The count lives at F, because A is needed for the buttons: LDA [F] brings it back each round, DEC takes 1 off, STA [F] saves it. BTN puts 1 in A for RED, 2 for GREEN, 3 for both. DEC once and only RED gives 0, so JZ pause; in the pause loop DEC twice and only GREEN gives 0, so JZ loop.' },
+           // {i:..} instruction, {l:..} label, {h:..} machine code, {a:..} address, {r:..} register
+           about: 'The count lives at {a:F}, because {r:A} is needed for the buttons: {i:LDA [F]} brings it back each round, {i:DEC} takes 1 off, {i:STA [F]} saves it. {i:BTN} puts {h:01} in {r:A} for RED, {h:02} for GREEN, {h:03} for both. {i:DEC} once and only RED gives {h:00}, so {i:JZ} {l:pause}; in the pause loop {i:DEC} twice and only GREEN gives {h:00}, so {i:JZ} {l:loop}.' },
   data1: { name: 'without DEC', dec: false, slides: '../toycpu-data1/deck/#8',   // F holds 01, which also runs as HLT
            program: [0x1E,0x80,0x7F,0x3F,0x4E,0x50,0x3F,0x79, 0x60,0x50,0x3F,0x3F,0x70,0x69,0xFF,0x01],
            labels: { 0: 'loop', 9: 'pause' }, data: [0xE, 0xF],
            comments: ['a = count', 'show it', '0? F holds 01: HLT', 'a = a - 1', 'count = a', 'a = buttons', 'RED: 1 - 1 = 0', 'pause',
                       'count on', 'a = buttons', '', 'GREEN: 2 - 1 - 1 = 0', 'resume', 'keep waiting', 'count', 'constant 1, run as HLT'],
-           about: 'The count lives at E, because A is needed for the buttons; F holds the constant 1 for SUB [F], since instructions take only addresses. BTN puts 1 in A for RED, 2 for GREEN, 3 for both. Subtract 1 and only RED gives 0, so JZ pause; in the pause loop subtract twice and only GREEN gives 0, so JZ loop. JZ F at the end jumps into the data: 01 runs as HLT.' },
+           about: 'The count lives at {a:E}, because {r:A} is needed for the buttons; {a:F} holds the constant {h:01} for {i:SUB [F]}, since instructions take only addresses. {i:BTN} puts {h:01} in {r:A} for RED, {h:02} for GREEN, {h:03} for both. {i:SUB [F]} once and only RED gives {h:00}, so {i:JZ} {l:pause}; in the pause loop {i:SUB [F]} twice and only GREEN gives {h:00}, so {i:JZ} {l:loop}. {i:JZ F} at the end jumps into the data: {h:01} runs as {i:HLT}.' },
 };
 let key = new URLSearchParams(location.search).has('data1') ? 'data1' : 'dec';
 let variant = VARIANTS[key], program = variant.program;
@@ -280,7 +284,7 @@ function render() {
 // Show one variant; the ⇄ link switches in place and updates the address.
 function showVariant() {
   $('vname').textContent = variant.name;
-  $('about').textContent = variant.about;
+  $('about').innerHTML = variant.about.replace(/\{([ilhar]):([^}]*)\}/g, '<code class="$1">$2</code>');
   const otherKey = key === 'dec' ? 'data1' : 'dec';
   $('other').textContent = '⇄ ' + VARIANTS[otherKey].name;
   $('other').href = '?' + otherKey;
