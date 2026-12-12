@@ -49,6 +49,20 @@ else if (enp && ent) pc = pc + 1;   // FETCH
 // the +1, bit by bit (c[0] = enp & ent):
 next[i] = pc[i] ^ c[i];
 c[i+1]  = pc[i] & c[i];''',
+    'srlatch': r'''
+// the loop: each gate feeds the other
+q  = !(r | qn);
+qn = !(s | q);
+// in effect:
+if (s) q = 1;
+if (r) q = 0;
+// neither: q stays''',
+    'dlatch': r'''
+if (open) q = d;   // transparent
+// closed: q stays
+// inside:
+s = d & open;
+r = !d & open;     // then the SR latch''',
     'dff': r'''
 // at every rising clk edge:
 q = d;
@@ -265,10 +279,12 @@ def amux():
     return page('A input mux', [('2 × ', '74x157')], 'Picks what register A will load: the data lines or the adder.', body, notes)
 
 
-def latch_inside():
-    """'Inside each D latch': heading at y 830, drawing to about y 1060."""
+def latch_inside(title='Inside each D latch', link=True):
+    """'Inside each D latch': heading at y 830, drawing to about y 1060. With link, a dashed frame opens the D latch page."""
     b = []
-    b.append(text(60, 830, 'Inside each D latch', 26, INK, HEAD, weight=700))
+    b.append(text(60, 830, title, 26, INK, HEAD, weight=700))
+    if link:
+        b.append(latch_frame(40, 856, 760, 1072, 'dlatch.svg', 'a D latch'))
     b.append(wire('M60 900H150') + mono(60, 890, 'D', 18, TXT))
     b.append(wire('M60 1000H290', BLUE) + mono(60, 990, 'open', 18, BLUE))
     gs, is_, os_ = g_and(320, 900); b.append(gs)
@@ -295,6 +311,124 @@ def latch_inside():
     return ''.join(b)
 
 
+def dlink(svg):
+    return f'<a class="gl" href="dlatch.svg"><title>Inside a D latch</title>{svg}</a>'
+
+
+def timing(X0, rows, end, labels=None):
+    """Square waves: rows = [(name, y, color, [(x, level), ...])]."""
+    b = []
+    for name, y, color, pts in rows:
+        d = f'M{pts[0][0]} {y - 30 * pts[0][1]}'
+        for x, v in pts[1:]:
+            d += f'H{x}V{y - 30 * v}'
+        b.append(wire(d + f'H{end}', color) + text(X0 - 16, y - 8, name, 18, color, MONO, 'end', 700))
+    return ''.join(b)
+
+
+def ttable(x, y, cols, rows, notes=None, cw=70, rh=36):
+    """A small truth table; notes is one comment per row, written to the right."""
+    VC = {'1': GREEN, '0': RED}
+    w = cw * len(cols)
+    s = f'<rect x="{x}" y="{y}" width="{w}" height="{rh * (len(rows) + 1) + 8}" rx="8" fill="{BOX}" stroke="#2A3244" stroke-width="2"/>'
+    s += f'<path d="M{x} {y + rh + 4}H{x + w}" stroke="#2A3244" stroke-width="2"/>'
+    for j, c in enumerate(cols):
+        s += text(x + cw * j + cw / 2, y + rh - 6, c, 19, INK, MONO, 'middle', 700)
+    for r, row in enumerate(rows):
+        yy = y + rh * (r + 2) - 4
+        for j, v in enumerate(row):
+            s += text(x + cw * j + cw / 2, yy, str(v), 19, VC.get(str(v), TXT), MONO, 'middle', 700)
+        if notes:
+            s += text(x + w + 16, yy, notes[r], 17, DIM, SANS)
+    return s
+
+
+# =============================================================== SR latch
+@module
+def srlatch():
+    b = []
+    b.append(text(60, 200, 'Two NOR gates in a loop', 26, INK, HEAD, weight=700))
+    lt, lp = sr_latch(140, 290, link=False); b.append(lt)
+    b.append(wire(f'M60 {lp["S"][1]}H{lp["S"][0]}') + mono(60, lp['S'][1] - 10, 'S', 20, INK, weight=700))
+    b.append(wire(f'M60 {lp["R"][1]}H{lp["R"][0]}') + mono(60, lp['R'][1] - 10, 'R', 20, INK, weight=700))
+    b.append(wire(f'M{lp["Q"][0]} {lp["Q"][1]}H{lp["Q"][0] + 70}', AMB, arrow=True) + mono(lp['Q'][0] + 80, lp['Q'][1] + 6, 'Q', 20, AMB, weight=700))
+    b.append(wire(f'M{lp["Qn"][0]} {lp["Qn"][1]}H{lp["Q"][0] + 70}', DIM, arrow=True) + mono(lp['Q'][0] + 80, lp['Qn'][1] + 6, ov('Q'), 20, DIM, weight=700))
+    b.append(mono(60, 500, 'Q = !(R | ' + ov('Q') + ')     ' + ov('Q') + ' = !(S | Q)', 19, TXT))
+    b.append(ttable(640, 230, ['S', 'R', 'Q'], [('0', '0', 'Q'), ('1', '0', '1'), ('0', '1', '0'), ('1', '1', '–')],
+                    ['holds: the loop keeps it', 'set', 'reset', 'both outputs 0: avoid']))
+    # timing
+    b.append(text(60, 580, 'Over time', 26, INK, HEAD, weight=700))
+    X0 = 160
+    b.append(timing(X0, [('S', 650, TXT, [(X0, 0), (300, 1), (360, 0), (700, 1), (740, 0)]),
+                         ('R', 730, TXT, [(X0, 0), (520, 1), (580, 0), (900, 1), (960, 0)]),
+                         ('Q', 810, AMB, [(X0, 0), (300, 1), (520, 0), (700, 1), (900, 0)])], 1100))
+    b.append(mono(X0, 850, 'a short pulse on S sets Q, a pulse on R clears it; in between Q holds', 16, DIM))
+    # NAND version
+    b.append(text(60, 910, 'The same with NAND gates: inputs active low', 26, INK, HEAD, weight=700))
+    lt, lp = sr_latch(140, 960, kind='nand', link=False)
+    b.append(f'<g transform="translate(0,0)">{lt}</g>')
+    b.append(wire(f'M60 {lp["S"][1]}H{lp["S"][0]}') + text(60, lp['S'][1] - 10, ov('S'), 20, INK, MONO, weight=700))
+    b.append(wire(f'M60 {lp["R"][1]}H{lp["R"][0]}') + text(60, lp['R'][1] - 10, ov('R'), 20, INK, MONO, weight=700))
+    b.append(wire(f'M{lp["Qn"][0]} {lp["Qn"][1]}H{lp["Q"][0] + 70}', AMB, arrow=True) + mono(lp['Q'][0] + 80, lp['Qn'][1] + 6, 'Q', 20, AMB, weight=700))
+    b.append(wire(f'M{lp["Q"][0]} {lp["Q"][1]}H{lp["Q"][0] + 70}', DIM, arrow=True) + text(lp['Q'][0] + 80, lp['Q'][1] + 6, ov('Q'), 20, DIM, MONO, weight=700))
+    b.append(ttable(640, 940, [ov('S'), ov('R'), 'Q'], [('1', '1', 'Q'), ('0', '1', '1'), ('1', '0', '0')],
+                    ['holds', 'set', 'reset']))
+    notes = ['# How it works',
+             'The simplest memory: two gates, each feeding the other. Once Q is 1, the bottom gate sees Q̄ = 0 and keeps Q at 1; once Q is 0, the loop keeps that too. With no input active, **the loop holds the bit**.',
+             'A 1 on **S** (set) forces Q̄ to 0, and so Q to 1. A 1 on **R** (reset) forces Q to 0. A pulse is enough: the loop remembers after it ends.',
+             'S and R both 1 makes both outputs 0, and what stays after they drop depends on which lets go last. Circuits avoid it.',
+             'With **NAND** gates the inputs are active low: a 0 sets or resets, both at 1 hold. That is the form inside the 74x74 (its PRE and CLR) and the button latches.',
+             '# Where it is in the CPU',
+             'Every bit of the **74x189 RAM**, the latch inside the **555** clock, the button latches, and inside every **D latch**, so inside every flip-flop and register. Click a gate to see its transistors.']
+    notes = notes + incode('srlatch')
+    return page('SR latch', ['inside ', ('', '74x189'), ', ', ('', '555'), ', ', ('', '74x74')],
+                'Two gates feeding each other: the smallest thing that remembers.', ''.join(b), notes, H=1240)
+
+
+# =============================================================== D latch
+@module
+def dlatch():
+    b = []
+    b.append(text(60, 200, 'What it does', 26, INK, HEAD, weight=700))
+    b.append(box(100, 250, 150, 120, 'D latch', None, TXT, tsize=20))
+    b.append(wire('M40 280H100') + mono(40, 272, 'D', 18, INK, weight=700))
+    b.append(wire('M40 340H100', BLUE) + mono(40, 332, 'open', 16, BLUE, weight=700))
+    b.append(wire('M250 310H310', AMB, arrow=True) + mono(318, 316, 'Q', 20, AMB, weight=700))
+    X0, end = 500, 1250
+    D = [(X0, 0), (580, 1), (680, 0), (760, 1), (850, 0), (930, 1), (1010, 0), (1110, 1), (1170, 0)]
+    OP = [(X0, 0), (620, 1), (800, 0), (1060, 1), (1140, 0)]
+    def at(pts, x):
+        v = 0
+        for xx, vv in pts:
+            if xx <= x: v = vv
+        return v
+    q, last = [(X0, 0)], 0
+    for x in range(X0, end):
+        v = at(D, x) if at(OP, x) else last
+        if v != last: q.append((x, v)); last = v
+    b.append(timing(X0, [('open', 260, BLUE, OP), ('D', 330, TXT, D), ('Q', 400, AMB, q)], end))
+    for x0, x1 in ((620, 800), (1060, 1140)):
+        b.append(f'<rect x="{x0}" y="218" width="{x1 - x0}" height="190" fill="{BLUE}" fill-opacity=".08"/>')
+    b.append(mono(X0, 440, 'open = 1 (shaded): Q follows D, every wiggle of it.', 16, DIM)
+             + mono(X0, 462, 'open = 0: Q holds whatever D was when it closed.', 16, DIM))
+    b.append(ttable(100, 520, ['open', 'D', 'Q'], [('1', '0', '0'), ('1', '1', '1'), ('0', 'x', 'Q')],
+                    ['open: Q = D', 'open: Q = D', 'closed: holds (x = either)']))
+    b.append(text(560, 560, 'A flip-flop is two of these, opened in turn,', 19, TXT, SANS)
+             + text(560, 590, 'so it takes D only at the instant clk rises.', 19, TXT, SANS))
+    b.append(f'<a class="gl" href="dff.svg"><title>The D flip-flop</title>' + box(560, 620, 260, 60, None, None, PINK, rx=30)
+             + text(690, 657, 'D flip-flop →', 19, PINK, SANS, 'middle', 700) + '</a>')
+    b.append(latch_inside('Inside: an SR latch with two AND gates in front', link=False))
+    notes = ['# How it works',
+             'A **D latch** stores one bit, like an SR latch, but with a single data input D and an **open** (enable) input instead of S and R.',
+             'Two AND gates in front of an SR latch: while **open = 1**, S = D and R = !D, so Q follows D. When **open = 0**, S and R are both 0 and the SR latch holds.',
+             'It is called **transparent**: while open, D shows straight through to Q, glitches and all. That is why registers use **flip-flops**, two latches opened in turn, which take D only at the clock edge.',
+             '# Where it is in the CPU',
+             'Two in every **flip-flop**, so in the PC, IR, A and Control. The **DM9368** holds the displayed digit in four plain D latches: open while DSP is low. Each **74x189** RAM bit is the same circuit, with load as open.']
+    notes = notes + incode('dlatch')
+    return page('D latch', ['inside every flip-flop, ', ('', 'DM9368'), ', ', ('', '74x189')],
+                'Q follows D while open, and holds when closed.', ''.join(b), notes)
+
+
 # =============================================================== shared: 74x377 register
 def reg_module(name, d_from, e_num, e_when, q_to, extra_out=''):
     b = []
@@ -313,8 +447,8 @@ def reg_module(name, d_from, e_num, e_when, q_to, extra_out=''):
     mx, i0, i1, sel, mo = mux2(200, 560); b.append(mx)
     b.append(wire(f'M40 720H{sel[0]}V{sel[1]}', PINK, arrow=True) + num(28, 720, e_num) + text(48, 712, f'{name} load (' + ov('E') + ')', 18, PINK, MONO))
     b.append(wire(f'M{mo[0]} {mo[1]}H320') + mono(mo[0] + 8, mo[1] - 8, 'd', 17, DIM))
-    m1 = box(320, 570, 200, 90, 'D latch', 'open: clk = 0', TXT, tsize=19); b.append(m1)
-    m2 = box(620, 570, 200, 90, 'D latch', 'open: clk = 1', TXT, tsize=19); b.append(m2)
+    m1 = box(320, 570, 200, 90, 'D latch', 'open: clk = 0', TXT, tsize=19); b.append(dlink(m1))
+    m2 = box(620, 570, 200, 90, 'D latch', 'open: clk = 1', TXT, tsize=19); b.append(dlink(m2))
     b.append(wire('M520 615H616', arrow=True))
     b.append(mono(415, 560, 'master', 16, DIM, 'middle') + mono(705, 560, 'slave', 16, DIM, 'middle'))
     b.append(wire('M820 615H1000', arrow=True) + mono(1010, 621, 'Q i', 20, INK, weight=700))
@@ -442,8 +576,8 @@ def dff_page():
     # master and slave
     b.append(text(60, 520, 'Two D latches: master and slave', 26, INK, HEAD, weight=700))
     b.append(wire('M40 615H316', arrow=True) + mono(40, 605, 'D', 18, TXT))
-    b.append(box(320, 570, 200, 90, 'D latch', 'open: clk = 0', TXT, tsize=19))
-    b.append(box(620, 570, 200, 90, 'D latch', 'open: clk = 1', TXT, tsize=19))
+    b.append(dlink(box(320, 570, 200, 90, 'D latch', 'open: clk = 0', TXT, tsize=19)))
+    b.append(dlink(box(620, 570, 200, 90, 'D latch', 'open: clk = 1', TXT, tsize=19)))
     b.append(wire('M520 615H616', arrow=True))
     b.append(mono(415, 560, 'master', 16, DIM, 'middle') + mono(705, 560, 'slave', 16, DIM, 'middle'))
     b.append(wire('M820 615H1000', arrow=True) + mono(1010, 621, 'Q', 20, INK, weight=700))
@@ -571,6 +705,7 @@ def buttons():
     b.append(wire('M110 380H230') + text(150, 370, ov('PRE'), 18, TXT, MONO))
     # NAND SR latch: output stage of the 74x74
     b.append(chip(250, 260, 540, 360, '74x74', '(one of its 2 flip-flops)'))
+    b.append(latch_frame(380, 296, 575, 548, 'srlatch.svg', 'an SR latch'))
     t, ti, to = g_nand(420, 340, 2); b.append(t)
     u, ui, uo = g_nand(420, 500, 3); b.append(u)
     b.append(wire(f'M230 380V{ti[0][1]}H{ti[0][0]}'))

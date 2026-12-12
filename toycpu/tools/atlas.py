@@ -14,7 +14,8 @@ ap.add_argument('--deck', required=True)
 ARGS = ap.parse_args()
 PROJ = os.path.join(ARGS.deck, 'project')
 
-MODULES = ['pc', 'addrmux', 'memory', 'ir', 'amux', 'adder', 'areg', 'zero', 'display', 'buttons', 'control', 'clock', 'dff']
+MODULES = ['pc', 'addrmux', 'memory', 'ir', 'amux', 'adder', 'areg', 'zero', 'display', 'buttons', 'control', 'clock']
+LATCHES = ['srlatch', 'dlatch', 'dff']
 GATES = ['not', 'nand', 'nand3', 'nor', 'and', 'or', 'and4', 'xor', 'mux', 'buffer', 'comparator']
 
 
@@ -51,6 +52,7 @@ topics += [{'id': 'modules/board', 'group': 'Overview', 'title': 'The board: 26 
            {'id': 'modules/board-wires', 'group': 'Overview', 'title': 'The board, with every wire'},
            {'id': 'wiring', 'group': 'Overview', 'title': 'Wiring list: every wire, pin by pin', 'page': 'wiring.html'}]
 topics += [{'id': 'modules/' + m, 'group': 'Parts of the CPU', 'title': svg_title(f'modules/{m}.svg'), 'chips': svg_chips(f'modules/{m}.svg')} for m in MODULES]
+topics += [{'id': 'modules/' + m, 'group': 'Latches and flip-flops', 'title': svg_title(f'modules/{m}.svg'), 'chips': svg_chips(f'modules/{m}.svg')} for m in LATCHES]
 topics += [{'id': 'modules/gates/' + g, 'group': 'Gates, transistor by transistor', 'title': svg_title(f'modules/gates/{g}.svg'), 'chips': svg_chips(f'modules/gates/{g}.svg')} for g in GATES]
 topics += [{'id': 'slide/' + sid, 'group': 'Slides', 'title': f'{i + 1}. {slide_title(sid)}', 'n': i + 1}
            for i, sid in enumerate(deck['order'])]
