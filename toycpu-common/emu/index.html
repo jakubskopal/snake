@@ -43,7 +43,7 @@
   .ctl label { font:14px var(--mono); margin-left:auto; }
   .ctl select { font:14px var(--mono); padding:6px; border-radius:8px; }
   /* registers and memory */
-  .regs { display:flex; gap:26px; font:15px var(--mono); margin-bottom:14px; flex-wrap:wrap; white-space:pre; }
+  .regs { display:flex; gap:8px 18px; font:14px var(--mono); margin-bottom:14px; flex-wrap:wrap; white-space:pre; }
   .regs b { color:var(--amb); font-weight:700; margin-right:6px; }
   .regs .bin { color:var(--dim); }
   table.mem { width:100%; border-collapse:collapse; font:14px var(--mono); }
@@ -103,7 +103,7 @@
   </div>
 
   <div class="card">
-    <h2>Trace: address, machine code, instruction, A after it</h2>
+    <h2>Trace: address, machine code, instruction, A after it in hex, binary and decimal</h2>
     <pre class="trace" id="trace"></pre>
   </div>
 
@@ -125,6 +125,7 @@ const variant = VARIANTS[key], program = variant.program;
 let mem, pc, a, b, halted, shown, lastWrite;
 const hex = (v) => v.toString(16).toUpperCase().padStart(2, '0');
 const HEX = (v) => v.toString(16).toUpperCase();
+const bin8 = (v) => v.toString(2).padStart(8, '0').replace(/(....)(....)/, '$1 $2');
 
 function reset() {
   mem = Uint8Array.from(program);
@@ -155,7 +156,7 @@ function step() {
     case 0x8: shown = a; note = '-> display'; break;            // DSP
     case 0x9: if (variant.dec) a = (a - 1) & 0xFF; break;       // DEC (spare without it)
   }
-  addTrace(`${HEX(at).padStart(4)}: ${hex(ir)}  ${dis(ir).padEnd(9)} A=${String(a).padStart(3)}` + (note ? `   <span class="${op === 8 || op === 0 ? 'out' : 'ev'}">${note}</span>` : ''));
+  addTrace(`${HEX(at).padStart(4)}: ${hex(ir)}  ${dis(ir).padEnd(9)} A=${hex(a)}  ${bin8(a)}  ${String(a).padStart(3)}` + (note ? `   <span class="${op === 8 || op === 0 ? 'out' : 'ev'}">${note}</span>` : ''));
   render();
 }
 
@@ -203,7 +204,7 @@ function render() {
 
   $('regs').innerHTML =
     `<span><b>PC</b>${HEX(pc)}</span><span><b>IR</b>${hex(mem[pc])} <span class="bin">${dis(mem[pc]).padEnd(9)}</span></span>` +
-    `<span><b>A</b>${hex(a)} <span class="bin">${String(a).padStart(3)}</span></span><span><b>B</b>${b.toString(2).padStart(2, '0')}</span>`;
+    `<span><b>A</b>${hex(a)} <span class="bin">${bin8(a)} ${String(a).padStart(3)}</span></span><span><b>B</b>${b.toString(2).padStart(2, '0')}</span>`;
   // IR shows what will be fetched next, the cell PC points at.
 
   let rows = '';
