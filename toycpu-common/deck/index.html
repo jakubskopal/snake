@@ -44,7 +44,7 @@ body.strip #thumbs{display:block}
 .mark{position:relative;width:128px;height:72px;border-radius:4px;overflow:hidden;cursor:pointer;background:#F4F1EA;box-shadow:0 2px 10px rgba(0,0,0,.5);outline:2px solid #F2A93B;opacity:.55;transition:opacity .15s}
 .mark:hover,.mark.open{opacity:1}
 .mark .no{position:absolute;left:3px;bottom:2px;font:600 10px 'JetBrains Mono',monospace;color:#fff;background:rgba(18,22,31,.75);padding:0 4px;border-radius:3px}
-.pop{position:fixed;width:560px;min-width:240px;max-width:95vw;background:#12161F;border:2px solid #F2A93B;border-radius:8px;box-shadow:0 10px 40px rgba(0,0,0,.6);z-index:10;resize:horizontal;overflow:hidden}
+.pop{position:fixed;min-width:240px;max-width:98vw;background:#12161F;border:2px solid #F2A93B;border-radius:8px;box-shadow:0 10px 40px rgba(0,0,0,.6);z-index:10;resize:horizontal;overflow:hidden}
 .pop .tb{display:flex;align-items:center;gap:8px;padding:4px 6px 4px 10px;font:600 13px Inter,Arial,sans-serif;color:#E8E4DA;cursor:move;user-select:none}
 .pop .tb span{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .pop .tb button{font:13px Inter,Arial,sans-serif;color:#E8E4DA;background:#1E2534;border:1px solid #3A4458;border-radius:5px;padding:1px 8px;cursor:pointer}
@@ -141,13 +141,23 @@ body.shownotes #notes{display:block}
   function openPop(n) {
     const w = document.createElement('div');
     w.className = 'pop';
+    // Big by default: up to 90% of the window, as tall as fits under the
+    // bookmarks; a width the reader picked by resizing is remembered.
     const k = Object.keys(pops).length;
-    w.style.left = Math.max(10, innerWidth - 600 - k * 30) + 'px';
-    w.style.top = (96 + k * 30) + 'px';
+    const fitW = Math.min(innerWidth * 0.9, (innerHeight - 130) * 16 / 9);
+    const width = Math.min(Number(localStorage.getItem('deck-popw')) || fitW, innerWidth - 20);
+    w.style.width = width + 'px';
+    w.style.left = Math.max(10, innerWidth - width - 20 - k * 30) + 'px';
+    w.style.top = (90 + k * 30) + 'px';
     w.innerHTML = `<div class="tb"><span>${n + 1}. ${titles[n]}</span><button class="go" title="Show it in the deck">go to</button><button class="x" title="Close">✕</button></div><div class="body"></div>`;
     const body = w.querySelector('.body'), m = mini(n, 1);
     body.appendChild(m);
-    new ResizeObserver(() => { m.style.transform = `scale(${body.clientWidth / 1920})`; }).observe(body);
+    let first = true;
+    new ResizeObserver(() => {
+      m.style.transform = `scale(${body.clientWidth / 1920})`;
+      if (!first) localStorage.setItem('deck-popw', w.offsetWidth);
+      first = false;
+    }).observe(body);
     w.querySelector('.x').onclick = () => closePop(n);
     w.querySelector('.go').onclick = () => { closePop(n); show(n); };
     // drag by the title bar
