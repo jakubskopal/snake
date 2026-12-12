@@ -5,7 +5,9 @@
 Writes deck/project/atlas.html. Topics are read from the drawings and slides themselves,
 so run it after modules.py and gates.py.
 """
-import argparse, html, json, os, re
+import argparse, html, json, os, re, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from modlib import MN
 
 ap = argparse.ArgumentParser()
 ap.add_argument('--deck', required=True)
@@ -22,6 +24,21 @@ def svg_title(path):
     return html.unescape(re.sub(r'<[^>]+>', '', m.group(1))) if m else path
 
 
+def svg_chips(path):
+    """The chip names in a drawing's header line, e.g. ['74x189', '74x04']."""
+    s = open(os.path.join(PROJ, path), encoding='utf-8').read()
+    a = s.find('font-size="44"')
+    b = s.find('font-size="22"', a)
+    if a < 0 or b < 0:
+        return []
+    out = []
+    for c in re.findall(r'>(74x\d+|DM9368|555)\b', s[a:b]):
+        c = f'{c} {MN[c]}' if c in MN else c
+        if c not in out:
+            out.append(c)
+    return out
+
+
 def slide_title(sid):
     s = open(os.path.join(ARGS.deck, 'slides', sid + '.html'), encoding='utf-8').read()
     m = re.search(r'<h[12][^>]*>(.*?)</h[12]>', s, re.S)
@@ -30,8 +47,8 @@ def slide_title(sid):
 
 deck = json.load(open(os.path.join(ARGS.deck, 'deck.json'), encoding='utf-8'))
 topics = [{'id': 'datapath-control', 'group': 'Overview', 'title': 'The whole CPU: datapath and control'}]
-topics += [{'id': 'modules/' + m, 'group': 'Parts of the CPU', 'title': svg_title(f'modules/{m}.svg')} for m in MODULES]
-topics += [{'id': 'modules/gates/' + g, 'group': 'Gates, transistor by transistor', 'title': svg_title(f'modules/gates/{g}.svg')} for g in GATES]
+topics += [{'id': 'modules/' + m, 'group': 'Parts of the CPU', 'title': svg_title(f'modules/{m}.svg'), 'chips': svg_chips(f'modules/{m}.svg')} for m in MODULES]
+topics += [{'id': 'modules/gates/' + g, 'group': 'Gates, transistor by transistor', 'title': svg_title(f'modules/gates/{g}.svg'), 'chips': svg_chips(f'modules/gates/{g}.svg')} for g in GATES]
 topics += [{'id': 'slide/' + sid, 'group': 'Slides', 'title': f'{i + 1}. {slide_title(sid)}', 'n': i + 1}
            for i, sid in enumerate(deck['order'])]
 fonts = ''.join(f'<link rel="stylesheet" href="{f["href"]}">' for f in deck['faces'].values())
@@ -57,6 +74,7 @@ nav h1 a { color: inherit; text-decoration: none; }
 nav h2 { font: 600 11px Inter, Arial, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); margin: 16px 16px 4px; }
 nav a.t { display: block; padding: 5px 16px 5px 20px; color: var(--txt); text-decoration: none; border-left: 3px solid transparent; }
 nav a.t:hover { background: #262E40; color: var(--ink); }
+nav a.t .c { display: block; font: 12px 'JetBrains Mono', 'Courier New', monospace; color: #4FB3A9; margin-top: 1px; }
 nav a.t.cur { border-left-color: var(--pink); background: #2A2234; color: var(--ink); }
 main { position: relative; overflow: hidden; }
 #stage { position: absolute; inset: 0; overflow: hidden; cursor: grab; touch-action: none; }
@@ -81,7 +99,7 @@ body.slidemode .zonly { display: none !important; }
 <div id="app">
   <nav>
     <h1><a href="../index.html" title="Back to the slides">Toy CPU encyclopaedia</a></h1>
-    <input id="q" type="search" placeholder="Filter topics…" autocomplete="off">
+    <input id="q" type="search" placeholder="Filter topics or chips (74x04)…" autocomplete="off">
     <div id="list"></div>
   </nav>
   <main>
@@ -113,9 +131,10 @@ function buildList(filter) {
   const f = (filter || '').toLowerCase();
   let h = '', g = null;
   for (const t of TOPICS) {
-    if (f && !t.title.toLowerCase().includes(f)) continue;
+    const chips = (t.chips || []).join(' · ');
+    if (f && !(t.title + ' ' + chips).toLowerCase().includes(f)) continue;
     if (t.group !== g) { g = t.group; h += `<h2>${g}</h2>`; }
-    h += `<a class="t" href="#${t.id}" data-id="${t.id}">${t.title.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</a>`;
+    h += `<a class="t" href="#${t.id}" data-id="${t.id}">${t.title.replace(/&/g, '&amp;').replace(/</g, '&lt;')}${chips ? `<span class="c">${chips}</span>` : ''}</a>`;
   }
   $('#list').innerHTML = h;
   mark();
