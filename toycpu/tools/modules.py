@@ -446,6 +446,9 @@ def zero():
     b.append(box(880, 700, 300, 190, None, None, DIM))
     b.append(mono(900, 740, 'NOR(x, y) = 1', 20, INK, weight=700) + mono(900, 768, 'only when x = y = 0', 18, TXT))
     b.append(mono(900, 820, 'AND(4 inputs) = 1', 20, INK, weight=700) + mono(900, 848, 'only when all are 1', 18, TXT))
+    b.append(mono(60, 1010, 'In C:', 18, DIM)
+             + mono(60, 1042, 'Z = !(a0 | a1) &amp; !(a2 | a3) &amp; !(a4 | a5) &amp; !(a6 | a7);', 21, INK, weight=700)
+             + mono(790, 1042, '// the same as Z = (a == 0)', 18, DIM))
     notes = ['# How it works',
              'Z must be 1 exactly when all eight bits of A are 0.',
              'A **NOR** gate gives 1 only when both its inputs are 0. One 74x02 has four of them, so each checks a pair of bits: a0 and a1, a2 and a3, and so on.',
