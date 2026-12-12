@@ -138,8 +138,8 @@ const VARIANTS = {
                       'count on', 'a = buttons', '', 'GREEN: 2 - 1 - 1 = 0', 'resume', 'keep waiting', 'count', 'constant 1, run as HLT'],
            about: 'The count lives at E, because A is needed for the buttons; F holds the constant 1 for SUB [F], since instructions take only addresses. BTN puts 1 in A for RED, 2 for GREEN, 3 for both. Subtract 1 and only RED gives 0, so JZ pause; in the pause loop subtract twice and only GREEN gives 0, so JZ loop. JZ F at the end jumps into the data: 01 runs as HLT.' },
 };
-const key = location.search.includes('data1') ? 'data1' : 'dec';
-const variant = VARIANTS[key], program = variant.program;
+let key = new URLSearchParams(location.search).has('data1') ? 'data1' : 'dec';
+let variant = VARIANTS[key], program = variant.program;
 
 // ---- the CPU: the same state and switch as emu.ts ----
 let mem, pc, a, b, halted, shown, lastWrite;
@@ -277,12 +277,24 @@ function render() {
   $('step').disabled = running || halted;
 }
 
-$('vname').textContent = variant.name;
-$('about').textContent = variant.about;
-const otherKey = key === 'dec' ? 'data1' : 'dec';
-$('other').textContent = '⇄ ' + VARIANTS[otherKey].name;
-$('other').href = '?' + otherKey;
-$('slides').href = variant.slides;
+// Show one variant; the ⇄ link switches in place and updates the address.
+function showVariant() {
+  $('vname').textContent = variant.name;
+  $('about').textContent = variant.about;
+  const otherKey = key === 'dec' ? 'data1' : 'dec';
+  $('other').textContent = '⇄ ' + VARIANTS[otherKey].name;
+  $('other').href = '?' + otherKey;
+  $('slides').href = variant.slides;
+}
+showVariant();
+$('other').onclick = (e) => {
+  e.preventDefault();
+  key = key === 'dec' ? 'data1' : 'dec';
+  variant = VARIANTS[key]; program = variant.program;
+  history.replaceState(null, '', '?' + key);
+  showVariant();
+  const was = running || halted; reset(); setRunning(was);
+};
 $('red').onclick = () => { b |= 1; render(); };      // a press sets its latch at once
 $('green').onclick = () => { b |= 2; render(); };
 $('run').onclick = () => setRunning(!running);
