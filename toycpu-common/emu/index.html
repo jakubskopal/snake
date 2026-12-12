@@ -56,6 +56,7 @@
   pre.trace { font:13px/1.5 var(--mono); margin:0; white-space:pre; color:#C9D1DE; min-height:12em; }
   pre.trace .out { color:var(--teal); }
   pre.trace .ev { color:var(--pink); }
+  pre.trace .hd { color:var(--dim); }
   footer { margin-top:24px; font-size:14px; color:var(--dim); }
   code { font-family:var(--mono); }
 </style>
@@ -103,7 +104,7 @@
   </div>
 
   <div class="card">
-    <h2>Trace: address, machine code, instruction, A after it in hex, binary and decimal</h2>
+    <h2>Trace: each instruction run, and A after it</h2>
     <pre class="trace" id="trace"></pre>
   </div>
 
@@ -125,6 +126,9 @@ const variant = VARIANTS[key], program = variant.program;
 let mem, pc, a, b, halted, shown, lastWrite;
 const hex = (v) => v.toString(16).toUpperCase().padStart(2, '0');
 const HEX = (v) => v.toString(16).toUpperCase();
+// One trace line; the column headings go through it too, so they line up.
+const row = (ad, code, ins, ah, ab, ad10) => `${ad.padStart(4)}  ${code.padEnd(4)}  ${ins.padEnd(11)}  ${ah.padEnd(5)}  ${ab.padEnd(9)}  ${ad10.padStart(5)}`;
+const HEADER = `<span class="hd">${row('addr', 'code', 'instruction', 'A hex', 'A binary', 'A dec')}</span>`;
 const bin8 = (v) => v.toString(2).padStart(8, '0').replace(/(....)(....)/, '$1 $2');
 
 function reset() {
@@ -156,7 +160,7 @@ function step() {
     case 0x8: shown = a; note = '-> display'; break;            // DSP
     case 0x9: if (variant.dec) a = (a - 1) & 0xFF; break;       // DEC (spare without it)
   }
-  addTrace(`${HEX(at).padStart(4)}: ${hex(ir)}  ${dis(ir).padEnd(9)} A=${hex(a)}  ${bin8(a)}  ${String(a).padStart(3)}` + (note ? `   <span class="${op === 8 || op === 0 ? 'out' : 'ev'}">${note}</span>` : ''));
+  addTrace(row(HEX(at), hex(ir), dis(ir), hex(a), bin8(a), String(a)) + (note ? `   <span class="${op === 8 || op === 0 ? 'out' : 'ev'}">${note}</span>` : ''));
   render();
 }
 
@@ -212,7 +216,7 @@ function render() {
     rows += `<tr class="${i === pc && !halted ? 'pc' : ''}${i === lastWrite ? ' wr' : ''}"><td class="pt">${i === pc && !halted ? '▶' : ''}</td><td class="ad">${HEX(i)}</td><td class="hx">${hex(mem[i])}</td><td>${dis(mem[i])}</td></tr>`;
   }
   $('mem').innerHTML = rows;
-  $('trace').innerHTML = traceLines.join('\n');
+  $('trace').innerHTML = [HEADER, ...traceLines].join('\n');
 
   $('run').textContent = running ? 'Pause' : 'Run';
   $('run').disabled = halted;
