@@ -13,7 +13,7 @@ that differ. Everything else is here, so a fix lands in both at once.
 - `toycpu_tb.v`: the testbench. Opcode 9's name is inside `` `ifdef HAS_DEC ``.
 - `hex7seg.v`: the display decoder, what one DM9368 chip does.
 - `emu/index.html`: the emulator in the browser, one file for both variants
-  (`?dec` or `?data1`): two instructions a second, RED and GREEN buttons,
+  (`?dec` or `?data1`): one instruction every two seconds (adjustable), RED and GREEN buttons,
   display, pause, step and reset. On the site at `/toycpu-emu/`.
 - `add.hex`, `buttons.hex`: example programs that run on both variants.
 - `rules.mk`: the make rules; each variant's Makefile sets `VARIANT` and
