@@ -494,7 +494,7 @@ def buttons():
     b.append(mono(850, 660, 'bits 2–7: inputs tied to +5 V → data bits 2–7 = 0', 15, DIM))
     # timeline
     b.append(text(60, 740, 'What happens over time', 26, INK, HEAD, weight=700))
-    rows = [('button', [(0, 1), (2, 0), (5, 1)]), ('b0 (Q)', [(0, 0), (2, 1), (7.2, 0)]), (ov('BTN'), [(0, 1), (6, 0), (7, 1)])]
+    rows = [(ov('PRE'), [(0, 1), (2, 0), (2.15, 1), (2.3, 0), (5, 1)]), ('b0 (Q)', [(0, 0), (2, 1), (7.2, 0)]), (ov('BTN'), [(0, 1), (6, 0), (7, 1)])]
     for k, (lab, ev) in enumerate(rows):
         y = 800 + k * 70
         b.append(text(190, y + 6, lab, 18, PINK if k == 2 else (AMB if k == 1 else TXT), MONO, 'end', 700))
@@ -505,7 +505,7 @@ def buttons():
             x0, x1 = 210 + t0 * 110, 210 + t1 * 110
             d += (f'M{x0} {yy}' if j == 0 else f'V{yy}') + f'H{x1}'
         b.append(wire(d, PINK if k == 2 else (AMB if k == 1 else TXT)))
-    b.append(mono(430, 1010, 'press: latch sets', 16, DIM, 'middle') + mono(980, 1010, 'BTN ends: A got b, latch clears', 16, DIM, 'middle'))
+    b.append(mono(430, 1010, 'press (bounces): latch sets', 16, DIM, 'middle') + mono(980, 1010, 'BTN ends: A got b, latch clears', 16, DIM, 'middle'))
     notes = ['# How it works',
              'The output stage of the 74x74 is an **SR latch made of NAND gates**. Its inputs are active low: a 0 on ~PRE~ forces Q = 1, a 0 on the other side forces Q = 0, and with both at 1 it holds.',
              'RED is bit 0 of B, GREEN bit 1; GREEN has the same circuit in the 74x74’s other half. The button pulls ~PRE~ to 0 while pressed, so **a press sets b0 at once**, no clock needed. A resistor holds ~PRE~ at 1 otherwise. Contact bounce does not matter: setting an already set latch changes nothing.',
