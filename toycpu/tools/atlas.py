@@ -15,7 +15,7 @@ ARGS = ap.parse_args()
 PROJ = os.path.join(ARGS.deck, 'project')
 
 MODULES = ['pc', 'addrmux', 'memory', 'ir', 'amux', 'adder', 'areg', 'zero', 'display', 'buttons', 'control', 'clock', 'dff']
-GATES = ['not', 'nand', 'nand3', 'nor', 'and', 'or', 'and4', 'xor', 'mux', 'buffer']
+GATES = ['not', 'nand', 'nand3', 'nor', 'and', 'or', 'and4', 'xor', 'mux', 'buffer', 'comparator']
 
 
 def svg_title(path):

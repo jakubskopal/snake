@@ -197,7 +197,7 @@ LINK = {'prefix': 'gates/'}   # where gate symbols link to; '' on the gate pages
 def glink(kind, svg):
     if LINK['prefix'] is None:
         return svg
-    name = '2→1 MUX' if kind == 'mux' else kind.upper() + ' gate'
+    name = {'mux': '2→1 MUX', 'comparator': 'comparator'}.get(kind, kind.upper() + ' gate')
     return f'<a class="gl" href="{LINK["prefix"]}{kind}.svg"><title>Inside a {name}</title>{svg}</a>'
 
 
@@ -484,7 +484,7 @@ def comparator(x, y, color=TXT):
     """Op-amp style comparator: + input top, − input bottom, output right."""
     s = f'<path d="M{x:g} {y - 40:g}L{x + 70:g} {y:g}L{x:g} {y + 40:g}z" fill="{BOX}" stroke="{color}" stroke-width="2.5"/>'
     s += mono(x + 6, y - 14, '+', 20, color) + mono(x + 6, y + 26, '−', 20, color)
-    return s, (x, y - 20), (x, y + 20), (x + 70, y)
+    return glink('comparator', s), (x, y - 20), (x, y + 20), (x + 70, y)
 
 
 def resistor(x, y, horizontal=False, label=None, color=TXT):
