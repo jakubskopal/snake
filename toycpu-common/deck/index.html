@@ -8,7 +8,10 @@
      slides/<id>.html fragment and shows one 1920x1080 slide at a time,
      scaled to fit the window.
      Keys: → / Space / PageDown next, ← / PageUp previous, Home / End,
-     N toggles speaker notes, F full screen. The slide number is in the URL hash. -->
+     N toggles speaker notes, F full screen, T the slide strip on the left,
+     B bookmarks the current slide. Bookmarks sit as small thumbnails at the
+     top (kept in localStorage); click one to open that slide in a floating
+     window you can drag, resize and close. The slide number is in the URL hash. -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400..700&family=Inter:wght@400;600&family=JetBrains+Mono:wght@400;700&display=swap">
@@ -23,17 +26,44 @@ body:hover #bar,#bar:focus-within{opacity:1}
 #bar button{font:inherit;color:#E8E4DA;background:#1E2534;border:1px solid #3A4458;border-radius:6px;padding:4px 12px;cursor:pointer}
 #bar a{color:#4FB3A9}
 #bar .sp{flex:1}
+/* slide strip */
+#thumbs{position:fixed;left:0;top:0;bottom:0;width:224px;overflow-y:auto;background:#12161F;border-right:1px solid #2A3346;padding:10px 0 60px;box-sizing:border-box;display:none}
+body.strip #thumbs{display:block}
+.thumb{position:relative;width:192px;height:108px;margin:0 auto 10px;border-radius:4px;overflow:hidden;cursor:pointer;outline:2px solid transparent;outline-offset:2px;background:#F4F1EA}
+.thumb.cur{outline-color:#F2A93B}
+.thumb:hover{outline-color:#4FB3A9}
+.mini{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;pointer-events:none}
+.mini>section{width:1920px;height:1080px;box-sizing:border-box;position:relative;overflow:hidden}
+.mini aside{display:none}
+.mini *,.mini *::before,.mini *::after{animation:none!important;transition:none!important}
+.thumb .no{position:absolute;left:4px;bottom:3px;font:600 11px 'JetBrains Mono',monospace;color:#fff;background:rgba(18,22,31,.75);padding:1px 5px;border-radius:3px}
+.thumb .star{position:absolute;right:3px;top:2px;font-size:16px;line-height:1;color:#F2A93B;background:rgba(18,22,31,.6);border:0;border-radius:3px;padding:1px 4px;cursor:pointer;opacity:0}
+.thumb:hover .star,.thumb .star.on{opacity:1}
+/* bookmarks */
+#marks{position:fixed;top:8px;right:12px;display:flex;gap:8px;z-index:5}
+.mark{position:relative;width:128px;height:72px;border-radius:4px;overflow:hidden;cursor:pointer;background:#F4F1EA;box-shadow:0 2px 10px rgba(0,0,0,.5);outline:2px solid #F2A93B;opacity:.55;transition:opacity .15s}
+.mark:hover,.mark.open{opacity:1}
+.mark .no{position:absolute;left:3px;bottom:2px;font:600 10px 'JetBrains Mono',monospace;color:#fff;background:rgba(18,22,31,.75);padding:0 4px;border-radius:3px}
+.pop{position:fixed;width:560px;min-width:240px;max-width:95vw;background:#12161F;border:2px solid #F2A93B;border-radius:8px;box-shadow:0 10px 40px rgba(0,0,0,.6);z-index:10;resize:horizontal;overflow:hidden}
+.pop .tb{display:flex;align-items:center;gap:8px;padding:4px 6px 4px 10px;font:600 13px Inter,Arial,sans-serif;color:#E8E4DA;cursor:move;user-select:none}
+.pop .tb span{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.pop .tb button{font:13px Inter,Arial,sans-serif;color:#E8E4DA;background:#1E2534;border:1px solid #3A4458;border-radius:5px;padding:1px 8px;cursor:pointer}
+.pop .body{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;background:#F4F1EA}
 #notes{position:fixed;left:0;right:0;bottom:44px;max-height:40%;overflow:auto;padding:16px 24px;font:18px/1.5 Inter,Arial,sans-serif;color:#E8E4DA;background:rgba(18,22,31,.95);border-top:2px solid #F2A93B;white-space:pre-wrap;display:none}
 body.shownotes #notes{display:block}
 </style>
 </head>
 <body>
 <div id="stage"></div>
+<div id="thumbs"></div>
+<div id="marks"></div>
 <div id="notes"></div>
 <div id="bar">
   <button id="prev" aria-label="Previous slide">←</button>
   <span id="pos"></span>
   <button id="next" aria-label="Next slide">→</button>
+  <button id="tbtn">Slides (T)</button>
+  <button id="bbtn">☆ Bookmark (B)</button>
   <button id="nbtn">Notes (N)</button>
   <button id="fbtn">Full screen (F)</button>
   <span class="sp"></span>
@@ -49,9 +79,95 @@ body.shownotes #notes{display:block}
   const html = await Promise.all(deck.order.map(id =>
     fetch('slides/' + id + '.html').then(r => r.text())));
   let i = 0;
+  const titles = html.map(h => { const d = document.createElement('div'); d.innerHTML = h; return (d.querySelector('h1,h2') || {}).textContent || ''; });
+
+  // A copy of slide n for a thumbnail or a window. Its ids get a prefix so
+  // they do not clash with the slide on stage (the datapath's SVG markers).
+  let copies = 0;
+  function mini(n, scale) {
+    const p = 'c' + (++copies) + '-';
+    const m = document.createElement('div');
+    m.className = 'mini';
+    m.innerHTML = html[n].replace(/ id="/g, ' id="' + p).replace(/url\(#/g, 'url(#' + p)
+                         .replace(/<section id="[^"]*"/, () => html[n].match(/<section id="[^"]*"/)[0]);
+    m.style.transform = `scale(${scale})`;
+    return m;
+  }
+
+  // ---- the slide strip on the left ----
+  const STRIP = 224;
+  const thumbs = document.getElementById('thumbs');
+  html.forEach((_, n) => {
+    const t = document.createElement('div');
+    t.className = 'thumb';
+    t.title = (n + 1) + '. ' + titles[n];
+    t.appendChild(mini(n, 0.1));
+    t.insertAdjacentHTML('beforeend', `<span class="no">${n + 1}</span><button class="star" title="Bookmark (B)">☆</button>`);
+    t.onclick = e => { if (e.target.closest('.star')) toggleMark(n); else show(n); };
+    thumbs.appendChild(t);
+  });
+  if (localStorage.getItem('deck-strip') !== '0' && innerWidth >= 900) document.body.classList.add('strip');
+  function toggleStrip() {
+    document.body.classList.toggle('strip');
+    localStorage.setItem('deck-strip', document.body.classList.contains('strip') ? '1' : '0');
+    fit();
+  }
+
+  // ---- bookmarks: thumbnails at the top that open a floating window ----
+  const KEY = 'deck-marks:' + location.pathname;
+  let marks = JSON.parse(localStorage.getItem(KEY) || '[]').filter(n => n < html.length);
+  const marksEl = document.getElementById('marks');
+  const pops = {};
+  function toggleMark(n) {
+    marks = marks.includes(n) ? marks.filter(m => m !== n) : [...marks, n].sort((a, b) => a - b);
+    if (!marks.includes(n) && pops[n]) closePop(n);
+    localStorage.setItem(KEY, JSON.stringify(marks));
+    drawMarks();
+  }
+  function drawMarks() {
+    marksEl.innerHTML = '';
+    for (const n of marks) {
+      const m = document.createElement('div');
+      m.className = 'mark' + (pops[n] ? ' open' : '');
+      m.title = `${n + 1}. ${titles[n]}: click to open, again to close`;
+      m.appendChild(mini(n, 128 / 1920));
+      m.insertAdjacentHTML('beforeend', `<span class="no">${n + 1}</span>`);
+      m.onclick = () => pops[n] ? closePop(n) : openPop(n);
+      marksEl.appendChild(m);
+    }
+    thumbs.querySelectorAll('.star').forEach((b, n) => { b.textContent = marks.includes(n) ? '★' : '☆'; b.classList.toggle('on', marks.includes(n)); });
+    document.getElementById('bbtn').textContent = (marks.includes(i) ? '★' : '☆') + ' Bookmark (B)';
+  }
+  function openPop(n) {
+    const w = document.createElement('div');
+    w.className = 'pop';
+    const k = Object.keys(pops).length;
+    w.style.left = Math.max(10, innerWidth - 600 - k * 30) + 'px';
+    w.style.top = (96 + k * 30) + 'px';
+    w.innerHTML = `<div class="tb"><span>${n + 1}. ${titles[n]}</span><button class="go" title="Show it in the deck">go to</button><button class="x" title="Close">✕</button></div><div class="body"></div>`;
+    const body = w.querySelector('.body'), m = mini(n, 1);
+    body.appendChild(m);
+    new ResizeObserver(() => { m.style.transform = `scale(${body.clientWidth / 1920})`; }).observe(body);
+    w.querySelector('.x').onclick = () => closePop(n);
+    w.querySelector('.go').onclick = () => { closePop(n); show(n); };
+    // drag by the title bar
+    w.querySelector('.tb').onpointerdown = e => {
+      if (e.target.closest('button')) return;
+      const dx = e.clientX - w.offsetLeft, dy = e.clientY - w.offsetTop;
+      const move = ev => { w.style.left = (ev.clientX - dx) + 'px'; w.style.top = Math.max(0, ev.clientY - dy) + 'px'; };
+      const up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); };
+      addEventListener('pointermove', move); addEventListener('pointerup', up);
+    };
+    document.body.appendChild(w);
+    pops[n] = w;
+    drawMarks();
+  }
+  function closePop(n) { pops[n].remove(); delete pops[n]; drawMarks(); }
 
   function fit() {
-    const s = Math.min(innerWidth / 1920, innerHeight / 1080);
+    const left = document.body.classList.contains('strip') ? STRIP : 0;
+    const s = Math.min((innerWidth - left) / 1920, innerHeight / 1080);
+    stage.style.left = (left + (innerWidth - left) / 2) + 'px';
     stage.style.transform = `scale(${s}) translate(-50%, -50%)`;
   }
   function show(n) {
@@ -61,6 +177,9 @@ body.shownotes #notes{display:block}
     notes.textContent = aside ? aside.textContent : '';
     pos.textContent = `${i + 1} / ${html.length}`;
     history.replaceState(null, '', '#' + (i + 1));
+    thumbs.querySelectorAll('.thumb').forEach((t, n) => t.classList.toggle('cur', n === i));
+    if (document.body.classList.contains('strip')) thumbs.children[i].scrollIntoView({ block: 'nearest' });
+    drawMarks();
   }
   function full() {
     if (document.fullscreenElement) document.exitFullscreen();
@@ -78,6 +197,9 @@ body.shownotes #notes{display:block}
     else if (k === 'End') show(html.length - 1);
     else if (k === 'n' || k === 'N') document.body.classList.toggle('shownotes');
     else if (k === 'f' || k === 'F') full();
+    else if (k === 't' || k === 'T') toggleStrip();
+    else if (k === 'b' || k === 'B') toggleMark(i);
+    else if (k === 'Escape' && Object.keys(pops).length) closePop(Object.keys(pops).pop());
     else return;
     e.preventDefault();
   });
@@ -89,6 +211,8 @@ body.shownotes #notes{display:block}
   document.getElementById('next').onclick = () => show(i + 1);
   document.getElementById('nbtn').onclick = () => document.body.classList.toggle('shownotes');
   document.getElementById('fbtn').onclick = full;
+  document.getElementById('tbtn').onclick = toggleStrip;
+  document.getElementById('bbtn').onclick = () => toggleMark(i);
 
   fit();
   show((parseInt(location.hash.slice(1), 10) || 1) - 1);
