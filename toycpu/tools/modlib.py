@@ -437,6 +437,10 @@ def page(title, chips_line, sub, body, notes, W=1920, H=1080, notes_x=1340, back
         t = _re.sub(r'\b(74x\d+|DM9368)\b', lambda k: f'{k.group(1)}{WJ} ({MN[k.group(1)]})', t)
         frag, y = para(notes_x, y, t, width=int((W - 60 - notes_x) / 11.2))
         s.append(frag); y += 14
+    if y + 30 > H:  # the notes run past the bottom: make the page taller
+        H2 = int(y + 30)
+        s[0] = s[0].replace(f'0 0 {W} {H}"', f'0 0 {W} {H2}"').replace(f'height="{H}"', f'height="{H2}"')
+        s[1] = s[1].replace(f'height="{H}"', f'height="{H2}"')
     s.append('</svg>')
     return add_mnemonics(hop(''.join(s))), y
 

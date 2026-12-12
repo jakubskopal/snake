@@ -478,12 +478,12 @@ def buttons():
     b.append(text(620, 492, ov('Q'), 20, TXT, MONO, weight=700))
     b.append(wire(f'M{to[0] + 20} 340V420L400 440V{ui[0][1]}H{ui[0][0]}') + dot(to[0] + 20, 340))
     b.append(wire(f'M{uo[0] + 30} 500V440L390 420V{ti[1][1]}H{ti[1][0]}') + dot(uo[0] + 30, 500))
-    b.append(wire(f'M300 {ui[1][1]}H{ui[1][0]}') + text(296, ui[1][1] + 6, ov('CLR'), 16, TXT, MONO, 'end'))
+    b.append(wire(f'M40 684H262V{ui[1][1]}H{ui[1][0]}') + text(48, 676, ov('reset') + ' (' + ov('CLR') + ')', 16, TXT, MONO))
     b.append(wire(f'M300 {ui[2][1]}H{ui[2][0]}', PINK))
     b.append(box(270, 560, 150, 46, None, None, PINK))
     b.append(mono(345, 590, 'edge → 0 pulse', 16, PINK, 'middle'))
     b.append(wire(f'M345 560V{ui[2][1] + 0}H{ui[2][0]}'.replace(f'V{ui[2][1] + 0}', f'V{ui[2][1]}'), PINK))
-    b.append(wire('M40 640H345V606', PINK) + num(28, 640, 11) + text(48, 632, 'BTN (CLK = ' + ov('BTN') + ', D = 0)', 16, PINK, MONO))
+    b.append(wire('M40 640H345V606', PINK) + num(28, 640, 11) + text(48, 632, 'BTN (CLK = ' + ov('BTN') + ')', 16, PINK, MONO))
     # 74x244 and node
     g, gi, go, ge = g_buf(900, 500, en_low=True); b.append(g)
     b.append(chip(850, 420, 220, 140, '74x244', '', TEAL))
@@ -511,6 +511,7 @@ def buttons():
              'RED is bit 0 of B, GREEN bit 1; GREEN has the same circuit in the 74x74’s other half. The button pulls ~PRE~ to 0 while pressed, so **a press sets b0 at once**, no clock needed. A resistor holds ~PRE~ at 1 otherwise. Contact bounce does not matter: setting an already set latch changes nothing.',
              'D is tied to 0 and the clock input is ~BTN~ ⑪. When a BTN instruction ends, ~BTN~ rises, and the flip-flop’s edge circuit (four more NANDs, drawn as a box) pulses the reset side: **b0 clears**. A has already stored b on that same clock tick.',
              'A button still held keeps ~PRE~ low, which wins, so it stays set and reads again next time.',
+             '~CLR~ is the chip’s own clear pin. It is wired to ~reset~, the same line that clears the two flip-flops in Control, so reset starts with no press remembered.',
              'During BTN the **74x244** drives ~Q~ onto the memory’s ~O~ node while the RAM lets go of it (~CS~ high). The memory’s 74x04 inverts it, so the data lines carry GREEN in bit 1, RED in bit 0 and zeros above: BTN reads 01 for RED, 02 for GREEN.']
     return page('B · buttons', [('', '74x74'), ' + ', ('', '74x244')], 'Two latches that remember a button press until BTN reads it.', ''.join(b), notes)
 
