@@ -331,6 +331,7 @@ GATES = {
                         'NAND is the cheapest useful gate in CMOS (four transistors). AND costs six: NAND plus a NOT.']),
     'nand3': dict(title='3-input NAND gate', chips=[('', '74x10')], c=c_nand3, ins=['A', 'B', 'C'],
                   combos=[(1, 1, 1), (0, 1, 1), (1, 0, 1), (0, 0, 0)],
+                  tt=[(1, 1, 1, 0), (0, 'x', 'x', 1), ('x', 0, 'x', 1), ('x', 'x', 0, 1)],
                   f=lambda s: {**s, 'Y': 1 - (s['A'] & s['B'] & s['C'])},
                   sub='Three P transistors side by side, three N transistors in a row.',
                   notes=['The NAND idea with three inputs: ground is reached only through **all three** N transistors, so Y = 0 only when A, B and C are all 1.',
@@ -354,6 +355,7 @@ GATES = {
                       'Our CPU has no separate OR chip: OR gates sit inside the multiplexers, the adders and the RAM, and the control logic uses NAND on active-low signals instead, which is the same thing.']),
     'and4': dict(title='4-input AND gate', chips=[('', '74x21')], c=c_and4, ins=['A', 'B', 'C', 'D'],
                  combos=[(1, 1, 1, 1), (0, 1, 1, 1), (1, 1, 0, 1), (0, 0, 0, 0)],
+                 tt=[(1, 1, 1, 1, 1), (0, 'x', 'x', 'x', 0), ('x', 0, 'x', 'x', 0), ('x', 'x', 0, 'x', 0), ('x', 'x', 'x', 0, 0)],
                  f=lambda s: {**s, 'X': 1 - (s['A'] & s['B'] & s['C'] & s['D']), 'Y': s['A'] & s['B'] & s['C'] & s['D']},
                  sub='A 4-input NAND (four P side by side, four N in a row) and a NOT.',
                  notes=['The same idea as the 2-input AND, with four transistors in each network. Ground is reached only through **all four** N transistors in a row, so X = 0 only when every input is 1.',
@@ -367,6 +369,7 @@ GATES = {
                        'In all 8 transistors. In the adder, XOR flips the bits of m for SUB and makes each sum bit.']),
     'mux': dict(title='2→1 multiplexer', chips=[('', '74x157')], c=c_mux, ins=['S', 'A', 'B'],
                 combos=[(0, 0, 1), (0, 1, 0), (1, 0, 1), (1, 1, 0)],
+                tt=[(0, 0, 'x', 0), (0, 1, 'x', 1), (1, 'x', 0, 0), (1, 'x', 1, 1)],
                 f=lambda s: {**s, 'S_': 1 - s['S'], 'Y': s['B'] if s['S'] else s['A']},
                 sub='Two switches: one passes A while S = 0, the other passes B while S = 1.',
                 notes=['Each switch is a **transmission gate**, an N and a P transistor side by side with opposite gate signals, so it passes 0s and 1s alike. The NOT makes S̄ for the other gates.',
@@ -393,8 +396,34 @@ def render(name):
     FS['n'] = 22
     st_['s'] = None
     body, cw, ch = g['c']()
-    sc = min(600 / cw, 820 / ch, 1.25)
-    big = f'<g transform="translate(60 200) scale({sc:.3f})">{body}</g>'
+    # truth table under the drawing: every input combination, or the short form in 'tt' (x = either)
+    ins = g['ins']
+    if 'tt' in g:
+        rows = g['tt']
+    else:
+        rows = []
+        for i in range(2 ** len(ins)):
+            cb = tuple(int(b) for b in format(i, f'0{len(ins)}b'))
+            rows.append(cb + (g['f'](dict(zip(ins, cb)))['Y'],))
+    RH = 30
+    th = (len(rows) + 1) * RH + 20
+    sc = min(600 / cw, (1000 - 200 - th - 40) / ch, 1.25)
+    big = f'<g transform="translate({60 + (600 - cw * sc) / 2:.1f} 200) scale({sc:.3f})">{body}</g>'
+    cols = [lab(n) for n in ins] + ['Y']
+    CW = 74
+    tw = CW * len(cols)
+    tx, ty = 60 + (600 - tw) / 2, 1000 - th
+    big += f'<rect x="{tx}" y="{ty}" width="{tw}" height="{th - 10}" rx="8" fill="{BOX}" stroke="#2A3244" stroke-width="2"/>'
+    big += f'<path d="M{tx + CW * len(ins)} {ty + 8}V{ty + th - 18}" stroke="#2A3244" stroke-width="2"/>'
+    big += f'<path d="M{tx + 8} {ty + RH + 6}H{tx + tw - 8}" stroke="#2A3244" stroke-width="2"/>'
+    for j, c in enumerate(cols):
+        big += text(tx + CW * j + CW / 2, ty + RH - 2, c, 20, INK, MONO, 'middle', 700)
+    VC = {1: GREEN, 0: RED, 'Z': DIM, 'x': DIM}
+    for r, row in enumerate(rows):
+        for j, v in enumerate(row):
+            big += text(tx + CW * j + CW / 2, ty + RH * (r + 2) + 2, str(v), 20, VC.get(v, TXT), MONO, 'middle', 700)
+    if 'tt' in g:
+        big += text(tx + tw + 16, ty + RH - 2, 'x = 0 or 1', 17, DIM, MONO)
     big += (text(60, 1052, 'P', 18, AMB, MONO, weight=700) + text(78, 1052, ': on when its gate is 0', 18, DIM, MONO)
             + text(400, 1052, 'N', 18, TEAL, MONO, weight=700) + text(418, 1052, ': on when its gate is 1', 18, DIM, MONO))
     combos = g.get('combos') or [tuple(int(b) for b in format(i, f'0{len(g["ins"])}b')) for i in range(2 ** len(g['ins']))]
