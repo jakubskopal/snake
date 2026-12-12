@@ -43,15 +43,15 @@
   .ctl label { font:14px var(--mono); margin-left:auto; }
   .ctl select { font:14px var(--mono); padding:6px; border-radius:8px; }
   /* registers and memory */
-  .regs { display:flex; gap:22px; font:15px var(--mono); margin-bottom:14px; flex-wrap:wrap; }
+  .regs { display:flex; gap:26px; font:15px var(--mono); margin-bottom:14px; flex-wrap:wrap; white-space:pre; }
   .regs b { color:var(--amb); font-weight:700; margin-right:6px; }
   .regs .bin { color:var(--dim); }
   table.mem { width:100%; border-collapse:collapse; font:14px var(--mono); }
   table.mem td { padding:2px 8px; }
-  table.mem td.ad { color:var(--dim); width:3.5em; white-space:nowrap; }
+  table.mem td.pt { width:1.6em; color:var(--amb); padding-right:0; }
+  table.mem td.ad { color:var(--dim); width:2em; }
   table.mem td.hx { color:var(--teal); width:3em; }
   table.mem tr.pc td { background:#2A3346; }
-  table.mem tr.pc td.ad::before { content:'▶ '; color:var(--amb); }
   table.mem tr.wr td.hx { color:var(--pink); }
   pre.trace { font:13px/1.5 var(--mono); margin:0; white-space:pre; color:#C9D1DE; min-height:12em; }
   pre.trace .out { color:var(--teal); }
@@ -202,13 +202,13 @@ function render() {
   $('green').classList.toggle('lit', !!(b & 2));
 
   $('regs').innerHTML =
-    `<span><b>PC</b>${HEX(pc)}</span><span><b>IR</b>${hex(mem[pc])} <span class="bin">${dis(mem[pc])}</span></span>` +
-    `<span><b>A</b>${hex(a)} <span class="bin">${a}</span></span><span><b>B</b>${b.toString(2).padStart(2, '0')}</span>`;
+    `<span><b>PC</b>${HEX(pc)}</span><span><b>IR</b>${hex(mem[pc])} <span class="bin">${dis(mem[pc]).padEnd(9)}</span></span>` +
+    `<span><b>A</b>${hex(a)} <span class="bin">${String(a).padStart(3)}</span></span><span><b>B</b>${b.toString(2).padStart(2, '0')}</span>`;
   // IR shows what will be fetched next, the cell PC points at.
 
   let rows = '';
   for (let i = 0; i < 16; i++) {
-    rows += `<tr class="${i === pc && !halted ? 'pc' : ''}${i === lastWrite ? ' wr' : ''}"><td class="ad">${HEX(i)}</td><td class="hx">${hex(mem[i])}</td><td>${dis(mem[i])}</td></tr>`;
+    rows += `<tr class="${i === pc && !halted ? 'pc' : ''}${i === lastWrite ? ' wr' : ''}"><td class="pt">${i === pc && !halted ? '▶' : ''}</td><td class="ad">${HEX(i)}</td><td class="hx">${hex(mem[i])}</td><td>${dis(mem[i])}</td></tr>`;
   }
   $('mem').innerHTML = rows;
   $('trace').innerHTML = traceLines.join('\n');
