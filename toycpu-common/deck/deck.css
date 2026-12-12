@@ -156,7 +156,7 @@ td.mn{color:#3A4150;white-space:nowrap}
 .ic .pn .pins{font-family:'JetBrains Mono','Courier New',monospace;font-size:20px;font-weight:700;color:#4FB3A9;align-self:flex-end;margin:0 0 -4px -8px}
 .chipref{margin:20px 0 0;font-family:'Inter',Arial,sans-serif;font-size:24px;line-height:1.45;color:#C9D1DE;max-width:1664px}
 .chipref b{font-family:'JetBrains Mono','Courier New',monospace;font-weight:700}
-.chipref i{font-style:normal;font-family:'JetBrains Mono','Courier New',monospace;font-weight:700;color:#F4F1EA;margin-right:4px}
+.chipref i{font-style:normal;font-family:'JetBrains Mono','Courier New',monospace;font-weight:700;color:#FF6B5E;font-size:16px;vertical-align:super;line-height:0;margin-right:2px}
 .chipref .tot{color:#F4F1EA;font-weight:700}
 .chipref sup{font-size:18px;line-height:0}
 .eyebrow .xlink{color:#E879A6;text-decoration:none;border-bottom:2px solid #E879A6}
@@ -165,3 +165,4 @@ td.mn{color:#3A4150;white-space:nowrap}
 .refs .xlink.cam{border-bottom:none}
 a.file{color:inherit;text-decoration:none;border-bottom:2px solid #E879A6}
 .eyebrow a.file{color:#E879A6}
+.cnt{font-family:'JetBrains Mono','Courier New',monospace;font-weight:700;color:#FF6B5E;font-size:.6em;margin-right:2px}

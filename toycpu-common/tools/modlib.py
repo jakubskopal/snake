@@ -2,7 +2,7 @@
 import html
 
 BG = '#12161F'; BOX = '#1E2534'; INK = '#F4F1EA'; TXT = '#C9D1DE'; DIM = '#9AA4B5'
-AMB = '#F2A93B'; TEAL = '#4FB3A9'; PINK = '#E879A6'; BLUE = '#6CB6FF'; GREEN = '#7BD88F'
+RED = '#FF6B5E'; AMB = '#F2A93B'; TEAL = '#4FB3A9'; PINK = '#E879A6'; BLUE = '#6CB6FF'; GREEN = '#7BD88F'
 MONO = 'JetBrains Mono, Courier New, monospace'
 SANS = 'Inter, Arial, sans-serif'
 HEAD = 'Space Grotesk, Arial, sans-serif'
@@ -175,8 +175,9 @@ def chip_icon(x, y):
 def chip_label(x, y, name, prefix='', color=TXT):
     """'2 × ▯14 74x189' starting at x, baseline y."""
     s = ''
-    if prefix:
-        s += mono(x, y, prefix, 20, color); x += len(prefix) * 12
+    if prefix:  # how many of this chip: a red superscript, '2×'
+        cnt = prefix.replace(' ', '')
+        s += mono(x, y - 9, cnt, 14, RED, weight=700); x += len(cnt) * 8.5 + 3
     s += chip_icon(x, y - 17)
     s += mono(x + 20, y + 5, str(PINS[name]), 15, TEAL, weight=700)
     x += 20 + 10 * len(str(PINS[name])) + 4
@@ -299,7 +300,7 @@ def page(title, chips_line, sub, body, notes, W=1920, H=1080, notes_x=1340, back
             s.append(mono(x + 8, 112, esc(item.strip()), 20, DIM)); x += 12 * len(item.strip()) + 16
         else:
             pre, name = item
-            s.append(chip_label(x, 112, name, pre)); x += 12 * len(pre) + 24 + 10 * len(str(PINS[name])) + 12 * len(name) + 10 + 11 * len(MN[name]) + 8
+            s.append(chip_label(x, 112, name, pre)); x += (len(pre.replace(' ', '')) * 8.5 + 3 if pre else 0) + 24 + 10 * len(str(PINS[name])) + 12 * len(name) + 10 + 11 * len(MN[name]) + 8
     s.append(text(60, 148, esc(sub), 22, DIM))
     s.append(f'<style>a.gl{{cursor:pointer}}a.gl:hover path,a.gl:hover circle,a.gl:hover rect{{stroke:{PINK}}}</style>')
     s.append(f'<a href="{back[0]}">' + text(W - 60, 72, back[1], 24, PINK, SANS, 'end', 700) + '</a>')
