@@ -2,7 +2,7 @@
 # Needs Icarus Verilog (sudo apt install iverilog).
 #
 #   make         run the example programs and check what they show
-#   make pages   regenerate deck/project/modules/*.svg from tools/
+#   make pages   regenerate deck/project/modules/*.svg and the encyclopaedia (deck/project/atlas.html) from tools/
 #   make clean
 
 # What countdown.hex shows: FF FE FD ... 01 00, as one hex string.
@@ -31,6 +31,7 @@ buttons: toycpu_tb.vvp buttons.hex
 pages:
 	python3 tools/modules.py --deck deck
 	python3 tools/gates.py --deck deck
+	python3 tools/atlas.py --deck deck
 
 clean:
 	rm -f toycpu_tb.vvp

@@ -1,0 +1,267 @@
+"""The encyclopaedia: one page to browse every drawing (and the slides) with zoom and pan.
+
+    python3 atlas.py --deck deck
+
+Writes deck/project/atlas.html. Topics are read from the drawings and slides themselves,
+so run it after modules.py and gates.py.
+"""
+import argparse, html, json, os, re
+
+ap = argparse.ArgumentParser()
+ap.add_argument('--deck', required=True)
+ARGS = ap.parse_args()
+PROJ = os.path.join(ARGS.deck, 'project')
+
+MODULES = ['pc', 'addrmux', 'memory', 'ir', 'amux', 'adder', 'areg', 'zero', 'display', 'buttons', 'control', 'clock', 'dff']
+GATES = ['not', 'nand', 'nand3', 'nor', 'and', 'or', 'and4', 'xor', 'mux', 'buffer']
+
+
+def svg_title(path):
+    s = open(os.path.join(PROJ, path), encoding='utf-8').read()
+    m = re.search(r'font-size="44"[^>]*>(.*?)</text>', s)
+    return html.unescape(re.sub(r'<[^>]+>', '', m.group(1))) if m else path
+
+
+def slide_title(sid):
+    s = open(os.path.join(ARGS.deck, 'slides', sid + '.html'), encoding='utf-8').read()
+    m = re.search(r'<h[12][^>]*>(.*?)</h[12]>', s, re.S)
+    return html.unescape(re.sub(r'<[^>]+>', '', m.group(1))).strip() if m else sid
+
+
+deck = json.load(open(os.path.join(ARGS.deck, 'deck.json'), encoding='utf-8'))
+topics = [{'id': 'datapath-control', 'group': 'Overview', 'title': 'The whole CPU: datapath and control'}]
+topics += [{'id': 'modules/' + m, 'group': 'Parts of the CPU', 'title': svg_title(f'modules/{m}.svg')} for m in MODULES]
+topics += [{'id': 'modules/gates/' + g, 'group': 'Gates, transistor by transistor', 'title': svg_title(f'modules/gates/{g}.svg')} for g in GATES]
+topics += [{'id': 'slide/' + sid, 'group': 'Slides', 'title': f'{i + 1}. {slide_title(sid)}', 'n': i + 1}
+           for i, sid in enumerate(deck['order'])]
+fonts = ''.join(f'<link rel="stylesheet" href="{f["href"]}">' for f in deck['faces'].values())
+
+PAGE = r'''<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Toy CPU encyclopaedia</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">__FONTS__
+<style>
+:root { --bg:#12161F; --box:#1E2534; --line:#2A3244; --ink:#F4F1EA; --txt:#C9D1DE; --dim:#9AA4B5; --pink:#E879A6; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--txt); font: 15px/1.4 Inter, Arial, sans-serif; overflow: hidden; }
+#app { display: grid; grid-template-columns: 300px 1fr; height: 100%; }
+#app.closed { grid-template-columns: 0 1fr; }
+nav { background: var(--box); border-right: 1px solid var(--line); overflow: auto; padding: 14px 0 30px; }
+#app.closed nav { visibility: hidden; }
+nav h1 { font: 700 19px 'Space Grotesk', Arial, sans-serif; color: var(--ink); margin: 0 16px 10px; }
+nav h1 a { color: inherit; text-decoration: none; }
+#q { width: calc(100% - 32px); margin: 0 16px 8px; padding: 7px 10px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: inherit; }
+nav h2 { font: 600 11px Inter, Arial, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); margin: 16px 16px 4px; }
+nav a.t { display: block; padding: 5px 16px 5px 20px; color: var(--txt); text-decoration: none; border-left: 3px solid transparent; }
+nav a.t:hover { background: #262E40; color: var(--ink); }
+nav a.t.cur { border-left-color: var(--pink); background: #2A2234; color: var(--ink); }
+main { position: relative; overflow: hidden; }
+#stage { position: absolute; inset: 0; overflow: hidden; cursor: grab; touch-action: none; }
+#stage.drag { cursor: grabbing; }
+#zoomer { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+#zoomer svg { display: block; }
+#slide { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: none; background: var(--bg); }
+#bar { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; gap: 6px; align-items: center; pointer-events: none; }
+#bar > * { pointer-events: auto; }
+#bar button, #bar a.b { background: rgba(30,37,52,.92); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; height: 32px; min-width: 32px; padding: 0 9px; font: 600 14px Inter, Arial, sans-serif; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
+#bar button:hover, #bar a.b:hover { border-color: var(--pink); }
+#title { margin-left: 6px; color: var(--dim); font-size: 13px; background: rgba(18,22,31,.75); padding: 4px 8px; border-radius: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sp { flex: 1; }
+#pct { min-width: 52px; text-align: center; }
+#help { position: absolute; bottom: 10px; left: 10px; font-size: 12px; color: var(--dim); background: rgba(18,22,31,.75); padding: 4px 8px; border-radius: 6px; pointer-events: none; }
+.zonly { }
+body.slidemode .zonly { display: none !important; }
+@media (max-width: 760px) { #app { grid-template-columns: 0 1fr; } #app.open { grid-template-columns: 82vw 1fr; } #app:not(.open) nav { visibility: hidden; } #help { display: none; } }
+</style>
+</head>
+<body>
+<div id="app">
+  <nav>
+    <h1><a href="../index.html" title="Back to the slides">Toy CPU encyclopaedia</a></h1>
+    <input id="q" type="search" placeholder="Filter topics…" autocomplete="off">
+    <div id="list"></div>
+  </nav>
+  <main>
+    <div id="stage"><div id="zoomer"></div></div>
+    <iframe id="slide" title="Slide"></iframe>
+    <div id="bar">
+      <button id="menu" title="Topics (T)">☰</button>
+      <button id="prev" title="Previous topic ([)">‹</button>
+      <button id="next" title="Next topic (])">›</button>
+      <span id="title"></span>
+      <span class="sp"></span>
+      <button class="zonly" id="out" title="Zoom out (−)">−</button>
+      <button class="zonly" id="pct" title="Fit to window (0)">100%</button>
+      <button class="zonly" id="in" title="Zoom in (+)">+</button>
+      <button class="zonly" id="one" title="Actual size (1)">1:1</button>
+      <a class="b" id="raw" target="_blank" rel="noopener" title="Open this drawing or slide on its own">↗</a>
+    </div>
+    <div id="help" class="zonly">Drag to pan · scroll or pinch to zoom · double-click to zoom in · click a part to open it</div>
+  </main>
+</div>
+<script>
+const TOPICS = __TOPICS__;
+const $ = s => document.querySelector(s);
+const app = $('#app'), stage = $('#stage'), zoomer = $('#zoomer'), frame = $('#slide');
+let cur = null, svgEl = null, W = 0, H = 0, k = 1, tx = 0, ty = 0, fitK = 1;
+
+// ---- topic list
+function buildList(filter) {
+  const f = (filter || '').toLowerCase();
+  let h = '', g = null;
+  for (const t of TOPICS) {
+    if (f && !t.title.toLowerCase().includes(f)) continue;
+    if (t.group !== g) { g = t.group; h += `<h2>${g}</h2>`; }
+    h += `<a class="t" href="#${t.id}" data-id="${t.id}">${t.title.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</a>`;
+  }
+  $('#list').innerHTML = h;
+  mark();
+}
+function mark() {
+  document.querySelectorAll('nav a.t').forEach(a => a.classList.toggle('cur', cur && a.dataset.id === cur.id));
+  const c = document.querySelector('nav a.t.cur'); if (c) c.scrollIntoView({ block: 'nearest' });
+}
+$('#q').addEventListener('input', e => buildList(e.target.value));
+$('#list').addEventListener('click', () => { if (matchMedia('(max-width: 760px)').matches) app.classList.remove('open'); });
+
+// ---- routing
+const urlOf = id => id + '.svg';
+function idOfUrl(u) {  // an absolute URL of a drawing -> topic id, or null
+  const base = new URL('./', location.href).href;
+  if (!u.startsWith(base) || !/\.svg$/.test(u.split(/[?#]/)[0])) return null;
+  const id = u.slice(base.length).split(/[?#]/)[0].replace(/\.svg$/, '');
+  return TOPICS.some(t => t.id === id) ? id : null;
+}
+function route() {
+  const id = decodeURIComponent(location.hash.slice(1)) || TOPICS[0].id;
+  const t = TOPICS.find(t => t.id === id) || TOPICS[0];
+  show(t);
+}
+window.addEventListener('hashchange', route);
+
+async function show(t) {
+  cur = t; mark();
+  $('#title').textContent = t.title;
+  document.title = t.title + ' · Toy CPU encyclopaedia';
+  if (t.n) {
+    document.body.classList.add('slidemode');
+    stage.style.display = 'none'; frame.style.display = 'block';
+    const src = '../index.html#' + t.n;
+    if (frame.getAttribute('src') !== src) frame.setAttribute('src', src);
+    $('#raw').href = src;
+    return;
+  }
+  document.body.classList.remove('slidemode');
+  frame.style.display = 'none'; stage.style.display = 'block';
+  $('#raw').href = urlOf(t.id);
+  const r = await fetch(urlOf(t.id));
+  const txt = await r.text();
+  if (cur !== t) return;
+  zoomer.innerHTML = txt;
+  svgEl = zoomer.querySelector('svg');
+  W = +svgEl.getAttribute('width'); H = +svgEl.getAttribute('height');
+  fit();
+}
+
+// ---- zoom and pan
+function apply() {
+  zoomer.style.transform = `translate(${tx}px,${ty}px) scale(${k})`;
+  $('#pct').textContent = Math.round(k * 100) + '%';
+}
+function fit() {
+  const r = stage.getBoundingClientRect(), top = 52;
+  fitK = Math.min(r.width / W, (r.height - top) / H) * 0.98;
+  k = fitK; tx = (r.width - W * k) / 2; ty = top + (r.height - top - H * k) / 2;
+  apply();
+}
+function zoomAt(f, cx, cy) {
+  const nk = Math.min(Math.max(k * f, fitK * 0.5), 12);
+  f = nk / k; tx = cx - (cx - tx) * f; ty = cy - (cy - ty) * f; k = nk; apply();
+}
+const centre = () => { const r = stage.getBoundingClientRect(); return [r.width / 2, r.height / 2]; };
+stage.addEventListener('wheel', e => {
+  e.preventDefault();
+  const r = stage.getBoundingClientRect();
+  zoomAt(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015) * (e.deltaMode ? 30 : 1)), e.clientX - r.left, e.clientY - r.top);
+}, { passive: false });
+
+const ptrs = new Map(); let moved = 0, pinch = null;
+stage.addEventListener('pointerdown', e => {
+  ptrs.set(e.pointerId, [e.clientX, e.clientY]); moved = 0;
+  if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = Math.hypot(a[0] - b[0], a[1] - b[1]); }
+});
+stage.addEventListener('pointermove', e => {
+  if (!ptrs.has(e.pointerId)) return;
+  const [px, py] = ptrs.get(e.pointerId), dx = e.clientX - px, dy = e.clientY - py;
+  ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+  moved += Math.abs(dx) + Math.abs(dy);
+  if (moved > 4 && !stage.classList.contains('drag')) { stage.classList.add('drag'); stage.setPointerCapture(e.pointerId); }
+  if (ptrs.size === 2) {
+    const [a, b] = [...ptrs.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), r = stage.getBoundingClientRect();
+    if (pinch) zoomAt(d / pinch, (a[0] + b[0]) / 2 - r.left, (a[1] + b[1]) / 2 - r.top);
+    pinch = d;
+  } else if (moved > 4) { tx += dx; ty += dy; apply(); }
+});
+const up = e => { ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null; if (!ptrs.size) setTimeout(() => stage.classList.remove('drag'), 0); };
+stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+stage.addEventListener('dblclick', e => { if (e.target.closest('a')) return; const r = stage.getBoundingClientRect(); zoomAt(2, e.clientX - r.left, e.clientY - r.top); });
+
+// links inside a drawing: another drawing opens here, anything else in a new tab
+stage.addEventListener('click', e => {
+  const a = e.target.closest('a'); if (!a) return;
+  e.preventDefault();
+  if (moved > 4) return;            // that was a drag, not a click
+  const href = a.getAttribute('href') || a.getAttribute('xlink:href');
+  const u = new URL(href, new URL(urlOf(cur.id), location.href)).href;
+  const id = idOfUrl(u);
+  if (id) location.hash = id; else window.open(u, '_blank', 'noopener');
+});
+
+// links inside a slide that point back into the encyclopaedia switch topics here instead of nesting it
+frame.addEventListener('load', () => {
+  let doc; try { doc = frame.contentDocument; } catch (_) { return; }
+  if (!doc) return;
+  doc.addEventListener('click', e => {
+    const a = e.target.closest && e.target.closest('a'); if (!a) return;
+    const u = new URL(a.getAttribute('href') || '', doc.baseURI);
+    if (u.pathname === location.pathname && u.hash) { e.preventDefault(); location.hash = u.hash.slice(1); return; }
+    const id = idOfUrl(u.href);
+    if (id) { e.preventDefault(); location.hash = id; }
+  }, true);
+});
+
+// ---- buttons and keys
+function step(d) {
+  const vis = [...document.querySelectorAll('nav a.t')].map(a => a.dataset.id);
+  const i = vis.indexOf(cur.id), j = i < 0 ? 0 : (i + d + vis.length) % vis.length;
+  location.hash = vis[j];
+}
+$('#menu').onclick = () => app.classList.toggle(matchMedia('(max-width: 760px)').matches ? 'open' : 'closed');
+$('#prev').onclick = () => step(-1); $('#next').onclick = () => step(1);
+$('#in').onclick = () => zoomAt(1.25, ...centre()); $('#out').onclick = () => zoomAt(0.8, ...centre());
+$('#pct').onclick = fit;
+$('#one').onclick = () => { const [cx, cy] = centre(); zoomAt(1 / k, cx, cy); };
+addEventListener('resize', () => { if (svgEl && !cur.n) fit(); });
+addEventListener('keydown', e => {
+  if (e.target.matches('input')) { if (e.key === 'Escape') e.target.blur(); return; }
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const slide = cur && cur.n;
+  const m = { '[': () => step(-1), ']': () => step(1), 't': () => $('#menu').click(), '/': () => { e.preventDefault(); $('#q').focus(); } };
+  if (!slide) Object.assign(m, { '+': () => $('#in').click(), '=': () => $('#in').click(), '-': () => $('#out').click(), '0': fit, '1': () => $('#one').click(),
+    'ArrowLeft': () => { tx += 80; apply(); }, 'ArrowRight': () => { tx -= 80; apply(); }, 'ArrowUp': () => { ty += 80; apply(); }, 'ArrowDown': () => { ty -= 80; apply(); } });
+  if (m[e.key]) { m[e.key](); }
+});
+
+buildList();
+route();
+</script>
+</body>
+</html>
+'''
+
+out = PAGE.replace('__TOPICS__', json.dumps(topics, ensure_ascii=False)).replace('__FONTS__', fonts)
+open(os.path.join(PROJ, 'atlas.html'), 'w', encoding='utf-8').write(out)
+print('atlas:', len(topics), 'topics')
