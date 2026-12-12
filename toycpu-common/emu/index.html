@@ -234,11 +234,13 @@ function drawJumps() {
     (lanes[k] = lanes[k] || []).push([lo, hi]);
     j.lane = k;
   }
-  const y = (i) => table.offsetTop + table.rows[i].offsetTop + table.rows[i].offsetHeight / 2;
+  // the centre of row i, in the gutter's coordinates
+  const top = svg.getBoundingClientRect().top;
+  const y = (i) => { const r = table.rows[i].getBoundingClientRect(); return r.top - top + r.height / 2; };
   const R = 38;                                   // right edge of the gutter
   let out = '<defs><marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8z" style="fill:#F2A93B;stroke:none;opacity:1"/></marker></defs>';
   for (const j of jumps) {
-    const x = R - 10 - j.lane * 7, y1 = y(j.from) - 3, y2 = y(j.to) + 3;
+    const x = R - 10 - j.lane * 7, y1 = Math.round(y(j.from)) + .5, y2 = Math.round(y(j.to)) + .5;
     out += `<path class="${j.from === pc && !halted ? 'now' : ''}" d="M${R} ${y1}H${x}V${y2}H${R}" marker-end="url(#ah)"/>`;
   }
   svg.innerHTML = out;
