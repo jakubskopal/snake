@@ -31,6 +31,7 @@ buttons: toycpu_tb.vvp buttons.hex
 pages:
 	python3 tools/modules.py --deck deck
 	python3 tools/gates.py --deck deck
+	python3 tools/board.py --deck deck
 	python3 tools/atlas.py --deck deck
 
 clean:

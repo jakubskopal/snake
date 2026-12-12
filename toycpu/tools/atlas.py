@@ -47,6 +47,7 @@ def slide_title(sid):
 
 deck = json.load(open(os.path.join(ARGS.deck, 'deck.json'), encoding='utf-8'))
 topics = [{'id': 'datapath-control', 'group': 'Overview', 'title': 'The whole CPU: datapath and control'}]
+topics += [{'id': 'modules/board', 'group': 'Overview', 'title': 'The board: 26 chips on one perfboard'}]
 topics += [{'id': 'modules/' + m, 'group': 'Parts of the CPU', 'title': svg_title(f'modules/{m}.svg'), 'chips': svg_chips(f'modules/{m}.svg')} for m in MODULES]
 topics += [{'id': 'modules/gates/' + g, 'group': 'Gates, transistor by transistor', 'title': svg_title(f'modules/gates/{g}.svg'), 'chips': svg_chips(f'modules/gates/{g}.svg')} for g in GATES]
 topics += [{'id': 'slide/' + sid, 'group': 'Slides', 'title': f'{i + 1}. {slide_title(sid)}', 'n': i + 1}

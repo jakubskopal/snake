@@ -1,0 +1,200 @@
+"""The whole CPU laid out on one perfboard, to scale: where each of the 26 chips goes.
+
+    python3 board.py --deck deck
+
+Writes deck/project/modules/board.svg. One hole = 2.54 mm (0.1 inch).
+"""
+import os, sys, argparse
+sys.path.insert(0, os.path.dirname(__file__))
+from modlib import *
+
+ap = argparse.ArgumentParser()
+ap.add_argument('--deck', required=True)
+ARGS = ap.parse_args()
+OUT = os.path.join(ARGS.deck, 'project', 'modules')
+
+NX, NY = 91, 63            # 233 × 160 mm double Eurocard: 91 × 63 holes
+P = 13                     # px per hole
+OX, OY = 60, 236           # top-left corner of the board
+BOARD = '#22332B'
+COPPER = '#9C7A3C'
+BODY = '#0D0F13'
+PIN = '#B8BEC8'
+
+# the deck's colours for chips: amber remembers, teal computes, grey is glue
+KIND = {'74x161': AMB, '74x377': AMB, '74x189': AMB, '74x74': AMB, 'DM9368': AMB,
+        '74x157': TEAL, '74x283': TEAL, '74x154': TEAL}
+PINS_ALL = {'555': 8, '74x00': 14, '74x02': 14, '74x04': 14, '74x08': 14, '74x21': 14, '74x86': 14, '74x74': 14,
+            '74x157': 16, '74x283': 16, '74x161': 16, '74x189': 16, 'DM9368': 16, '74x154': 24,
+            '74x377': 20, '74x244': 20}
+
+
+def hx(i):
+    return OX + P * (i + .5)
+
+
+def hy(j):
+    return OY + P * (j + .5)
+
+
+# (type, role, page, x of pin 1, y of the top pin row); notch on the left, pin 1 bottom left
+ROWS = [  # each row: +5 V rail, chips, ground rail
+    (2, 12, [('555', 'clock', 'clock', 7, 4), ('74x74', 'fetch, halt', 'control', 18, 4),
+             ('74x154', 'opcode decoder', 'control', 29, 4), ('74x00', 'control', 'control', 45, 4),
+             ('74x08', 'control', 'control', 56, 4), ('74x04', 'control', 'control', 67, 4)]),
+    (14, 21, [('74x161', 'PC', 'pc', 4, 16), ('74x157', 'address mux', 'addrmux', 15, 16),
+              ('74x189', 'RAM bits 0–3', 'memory', 26, 16), ('74x189', 'RAM bits 4–7', 'memory', 37, 16),
+              ('74x04', 'RAM out 0–5', 'memory', 48, 16), ('74x04', 'RAM out 6–7', 'memory', 58, 16),
+              ('74x377', 'IR', 'ir', 69, 16)]),
+    (23, 30, [('74x74', 'B latches', 'buttons', 4, 25), ('74x244', 'buttons → data', 'buttons', 15, 25),
+              ('74x157', 'A mux 0–3', 'amux', 29, 25), ('74x157', 'A mux 4–7', 'amux', 40, 25),
+              ('74x377', 'A', 'areg', 51, 25), ('74x02', 'A = 0 ?', 'zero', 65, 25), ('74x21', 'A = 0 ?', 'zero', 76, 25)]),
+    (32, 39, [('74x86', 'SUB: flip m', 'adder', 4, 34), ('74x86', 'SUB: flip m', 'adder', 15, 34),
+              ('74x283', 'adder 0–3', 'adder', 26, 34), ('74x283', 'adder 4–7', 'adder', 37, 34),
+              ('DM9368', 'high digit', 'display', 65, 34), ('DM9368', 'low digit', 'display', 77, 34)]),
+]
+
+
+def hole_pattern():
+    return (f'<defs><pattern id="holes" x="{OX}" y="{OY}" width="{P}" height="{P}" patternUnits="userSpaceOnUse">'
+            f'<circle cx="{P / 2}" cy="{P / 2}" r="{P * .34:.2f}" fill="{COPPER}" opacity=".55"/>'
+            f'<circle cx="{P / 2}" cy="{P / 2}" r="{P * .15:.2f}" fill="#0A0C0F"/></pattern></defs>')
+
+
+def chip(t, role, link, x, y, v, g):
+    n = PINS_ALL[t]
+    half = n // 2
+    wide = 6 if t == '74x154' else 3            # 0.6 inch or 0.3 inch between the pin rows
+    col = KIND.get(t, DIM)
+    x0, x1 = hx(x) - P * .5, hx(x + half - 1) + P * .5
+    y0, y1 = hy(y) + P * .3, hy(y + wide) - P * .3
+    s = f'<rect x="{x0:g}" y="{y0:g}" width="{x1 - x0:g}" height="{y1 - y0:g}" rx="3" fill="{BODY}" stroke="{col}" stroke-width="2"/>'
+    s += f'<path d="M{x0:g} {(y0 + y1) / 2 - 5:g}a5 5 0 0 1 0 10" fill="none" stroke="{col}" stroke-width="2"/>'
+    for k in range(half):
+        for yy in (y, y + wide):
+            s += f'<rect x="{hx(x + k) - 3.5:g}" y="{hy(yy) - 3.5:g}" width="7" height="7" fill="{PIN}"/>'
+    s += f'<circle cx="{hx(x) + 1:g}" cy="{y1 - 7:g}" r="2.5" fill="{col}"/>'      # pin 1
+    cx = (x0 + x1) / 2
+    cy = (y0 + y1) / 2
+    s += mono(cx, cy - 1 if wide == 3 else cy - 8, t + WJ, 13, INK, 'middle', 700)
+    s += text(cx, cy + 13 if wide == 3 else cy + 10, role, 11, col, SANS, 'middle')
+    # its 100 nF decoupling capacitor, from the +5 V rail to ground, just left of the chip
+    cxp = hx(x) - P * 1.5
+    s += (f'<path d="M{cxp:g} {hy(v):g}V{hy(g):g}" stroke="#7E8796" stroke-width="1.5"/>'
+          f'<rect x="{cxp - 4:g}" y="{(hy(y) + hy(y + wide)) / 2 - 7:g}" width="8" height="14" rx="3" fill="#C9A23A"/>')
+    return f'<a href="{link}.svg">{s}</a>'
+
+
+def rail(j, color, x0=1, x1=NX - 2):
+    return f'<path d="M{hx(x0):g} {hy(j):g}H{hx(x1):g}" stroke="{color}" stroke-width="4" stroke-linecap="round"/>'
+
+
+def button(i, j, name, color):
+    x, y = hx(i), hy(j)
+    return (f'<rect x="{x - P * .5:g}" y="{y - P * .5:g}" width="{P * 3:g}" height="{P * 3:g}" rx="3" fill="#2A2F38" stroke="{DIM}" stroke-width="1.5"/>'
+            f'<circle cx="{x + P:g}" cy="{y + P:g}" r="{P * .9:g}" fill="{color}"/>'
+            + text(x + P, y + P * 3.6, name, 13, INK, SANS, 'middle', 700))
+
+
+def resistor(i, j, label='10k'):
+    x, y = hx(i), hy(j)
+    return (f'<path d="M{x:g} {y:g}V{hy(j + 4):g}" stroke="#7E8796" stroke-width="1.5"/>'
+            f'<rect x="{x - 4:g}" y="{y + P * 1.1:g}" width="8" height="{P * 1.8:g}" rx="3" fill="#C8B79A"/>'
+            + text(x + 8, y + P * 2.4, label, 10, DIM, MONO))
+
+
+def digit(i, j, link):
+    """A 0.56 inch 7-segment digit: 5 pins top and bottom, 0.6 inch apart."""
+    x0, y0 = hx(i) - P * .5, hy(j) - P * .5
+    w, h = P * 5, P * 8
+    s = f'<rect x="{x0:g}" y="{y0:g}" width="{w:g}" height="{h:g}" rx="2" fill="#15171B" stroke="{DIM}" stroke-width="1.5"/>'
+    # the segments of an 8, lit amber
+    sx, sy, sw, sh = x0 + w * .3, y0 + h * .18, w * .42, h * .3
+    for d in (f'M{sx} {sy}h{sw}', f'M{sx} {sy + sh}h{sw}', f'M{sx} {sy + 2 * sh}h{sw}',
+              f'M{sx} {sy}v{sh}', f'M{sx + sw} {sy}v{sh}', f'M{sx} {sy + sh}v{sh}', f'M{sx + sw} {sy + sh}v{sh}'):
+        s += f'<path d="{d}" stroke="{AMB}" stroke-width="5" stroke-linecap="round"/>'
+    return f'<a href="{link}.svg">{s}</a>'
+
+
+def draw():
+    b = [hole_pattern()]
+    W, H = NX * P, NY * P
+    b.append(f'<rect x="{OX - 6}" y="{OY - 6}" width="{W + 12}" height="{H + 12}" rx="10" fill="{BOARD}" stroke="#3B5446" stroke-width="2"/>')
+    b.append(f'<rect x="{OX}" y="{OY}" width="{W}" height="{H}" fill="url(#holes)"/>')
+    # mounting holes in the corners
+    for i, j in ((1, 1), (NX - 2, 1), (1, NY - 2), (NX - 2, NY - 2)):
+        b.append(f'<circle cx="{hx(i):g}" cy="{hy(j):g}" r="{P * .9:g}" fill="#0A0C0F" stroke="{COPPER}" stroke-width="2"/>')
+    # power: a +5 V rail above each row of chips and a ground rail below it,
+    # joined by a +5 V bus down the left edge and a ground bus down the right edge
+    vtop, vbot = ROWS[0][0], ROWS[-1][0]
+    b.append(f'<path d="M{hx(1):g} {hy(vtop):g}V{hy(44):g}" stroke="{GREEN}" stroke-width="4"/>')
+    b.append(f'<path d="M{hx(NX - 2):g} {hy(ROWS[0][1]):g}V{hy(55):g}" stroke="{RED}" stroke-width="4"/>')
+    for v, g, _ in ROWS:
+        b.append(rail(v, GREEN, 1, NX - 4) + rail(g, RED, 3, NX - 2))
+    b.append(rail(44, GREEN, 1, 28) + rail(55, RED, 3, NX - 2))
+    for v, g, chips in ROWS:
+        for c in chips:
+            b.append(chip(*c, v, g))
+    # clock parts around the 555: speed pot, resistor, timing capacitor
+    b.append(f'<a href="clock.svg"><circle cx="{hx(3.5):g}" cy="{hy(6):g}" r="{P * 1.4:g}" fill="#2A3A5A" stroke="{BLUE}" stroke-width="2"/>'
+             f'<path d="M{hx(3.5):g} {hy(6):g}l{P * .9:g} {-P * .9:g}" stroke="{INK}" stroke-width="2.5" stroke-linecap="round"/>'
+             + text(hx(3.5), hy(9), 'speed', 11, BLUE, SANS, 'middle', 700) + '</a>')
+    b.append(f'<circle cx="{hx(13):g}" cy="{hy(9):g}" r="{P * .9:g}" fill="#1D3B57" stroke="{DIM}" stroke-width="1.5"/>'
+             + text(hx(13), hy(11) + 2, '10 µF', 10, DIM, MONO, 'middle'))
+    # power in, top right, with its bulk capacitor
+    b.append(f'<rect x="{hx(80) - P / 2:g}" y="{hy(4) - P / 2:g}" width="{P * 8:g}" height="{P * 5:g}" rx="4" fill="#2A2F38" stroke="{GREEN}" stroke-width="2"/>'
+             + text(hx(83.5), hy(6) + 2, '5 V in', 14, INK, SANS, 'middle', 700) + text(hx(83.5), hy(7.5) + 2, 'USB-C', 11, DIM, SANS, 'middle'))
+    b.append(f'<circle cx="{hx(77):g}" cy="{hy(6.5):g}" r="{P * 1.3:g}" fill="#1D3B57" stroke="{DIM}" stroke-width="1.5"/>'
+             + text(hx(77), hy(9.6), '100 µF', 10, DIM, MONO, 'middle'))
+    # the front edge: buttons with their pull-ups, the two digits under their DM9368 drivers
+    b.append(f'<a href="buttons.svg">{button(4, 47, "RED", RED)}{resistor(9, 44)}{button(12, 47, "GREEN", GREEN)}{resistor(17, 44)}</a>')
+    b.append(f'<a href="control.svg">{button(21, 47, "RESET", "#5A6273")}{resistor(26, 44)}</a>')
+    b.append(digit(66, 43, 'display') + digit(78, 43, 'display'))
+    # free room: the RAM starts empty, so a real board needs a way to load the program
+    fx0, fy0, fx1, fy1 = hx(31) - P / 2, hy(43) - P / 2, hx(61) + P / 2, hy(52) + P / 2
+    b.append(f'<rect x="{fx0:g}" y="{fy0:g}" width="{fx1 - fx0:g}" height="{fy1 - fy0:g}" rx="6" fill="none" stroke="{PINK}" stroke-width="2" stroke-dasharray="8 6"/>'
+             + text((fx0 + fx1) / 2, fy0 + 34, 'free: room for a program loader', 16, PINK, SANS, 'middle', 700)
+             + text((fx0 + fx1) / 2, fy0 + 58, 'the RAM is empty at power-up (not designed yet)', 13, DIM, SANS, 'middle'))
+    # dimensions and a scale bar
+    b.append(f'<path d="M{OX} {OY + H + 30}H{OX + W}M{OX} {OY + H + 22}v16M{OX + W} {OY + H + 22}v16" stroke="{DIM}" stroke-width="1.5"/>'
+             + mono(OX + W / 2, OY + H + 52, '233 mm · 91 holes', 15, DIM, 'middle'))
+    b.append(f'<path d="M{OX + W + 30} {OY}V{OY + H}M{OX + W + 22} {OY}h16M{OX + W + 22} {OY + H}h16" stroke="{DIM}" stroke-width="1.5"/>'
+             + f'<text transform="translate({OX + W + 52} {OY + H / 2}) rotate(90)" font-family="{MONO}" font-size="15" fill="{DIM}" text-anchor="middle">160 mm · 63 holes</text>')
+    # legend
+    ly = OY - 24
+    b.append(f'<path d="M{OX} {ly - 5}H{OX + 30}" stroke="{GREEN}" stroke-width="4" stroke-linecap="round"/>'
+             + text(OX + 38, ly, '+5 V', 14, GREEN, MONO, weight=700)
+             + f'<path d="M{OX + 100} {ly - 5}H{OX + 130}" stroke="{RED}" stroke-width="4" stroke-linecap="round"/>'
+             + text(OX + 138, ly, 'ground', 14, RED, MONO, weight=700)
+             + f'<rect x="{OX + 225}" y="{ly - 12}" width="8" height="14" rx="3" fill="#C9A23A"/>'
+             + text(OX + 240, ly, '100 nF per chip', 14, DIM, MONO)
+             + f'<rect x="{OX + 400}" y="{ly - 13}" width="26" height="16" rx="3" fill="{BODY}" stroke="{AMB}" stroke-width="2"/>'
+             + text(OX + 434, ly, 'remembers', 14, AMB, MONO)
+             + f'<rect x="{OX + 540}" y="{ly - 13}" width="26" height="16" rx="3" fill="{BODY}" stroke="{TEAL}" stroke-width="2"/>'
+             + text(OX + 574, ly, 'computes', 14, TEAL, MONO)
+             + f'<rect x="{OX + 670}" y="{ly - 13}" width="26" height="16" rx="3" fill="{BODY}" stroke="{DIM}" stroke-width="2"/>'
+             + text(OX + 704, ly, 'glue', 14, DIM, MONO)
+             + text(OX + W, ly, 'click a chip to open its page', 14, DIM, SANS, 'end'))
+    return ''.join(b)
+
+
+NOTES = [
+    '# The board',
+    'A **plated-through perfboard**, 233 × 160 mm, a hole every 2.54 mm. That is “two-sided” at home: parts on top, wires underneath, solder on either side.',
+    'Chips sit in **sockets**, notch left. Each row has a **+5 V rail** above and a **ground rail** below, which meets every 74xx chip’s power pins (top left and bottom right). A 100 nF capacitor sits by each chip.',
+    '# The wires',
+    'Signals are **point-to-point wires** on the back, a few hundred of them. Wire-wrap is the 1970s way: tall-pin sockets, 30 AWG wire, a hand tool, no solder per wire.',
+    'Etching a double-sided board at home is not worth it: every via drilled by hand. No soldering at all? About six big breadboards hold the same, as in Ben Eater’s build.',
+    '# Beyond the chips',
+    'Sockets, 26 × 100 nF, 100 µF and a USB-C 5 V input; a 100 kΩ pot and 10 µF for the clock; three buttons with 10 kΩ pull-ups; two common-cathode digits (the DM9368 needs no resistors). One family throughout: **74HC** or **74LS**.',
+]
+
+
+def main():
+    svg, y = page('The board', ['26 chips on one perfboard, to scale'], 'Where each chip goes on a board you can build at home.', draw(), NOTES, H=1150)
+    os.makedirs(OUT, exist_ok=True)
+    open(os.path.join(OUT, 'board.svg'), 'w').write(svg)
+    print('board notes end y', round(y))
+
+
+main()
