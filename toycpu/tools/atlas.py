@@ -47,7 +47,9 @@ def slide_title(sid):
 
 deck = json.load(open(os.path.join(ARGS.deck, 'deck.json'), encoding='utf-8'))
 topics = [{'id': 'datapath-control', 'group': 'Overview', 'title': 'The whole CPU: datapath and control'}]
-topics += [{'id': 'modules/board', 'group': 'Overview', 'title': 'The board: 26 chips on one perfboard'}]
+topics += [{'id': 'modules/board', 'group': 'Overview', 'title': 'The board: 26 chips on one perfboard'},
+           {'id': 'modules/board-wires', 'group': 'Overview', 'title': 'The board, with every wire'},
+           {'id': 'wiring', 'group': 'Overview', 'title': 'Wiring list: every wire, pin by pin', 'page': 'wiring.html'}]
 topics += [{'id': 'modules/' + m, 'group': 'Parts of the CPU', 'title': svg_title(f'modules/{m}.svg'), 'chips': svg_chips(f'modules/{m}.svg')} for m in MODULES]
 topics += [{'id': 'modules/gates/' + g, 'group': 'Gates, transistor by transistor', 'title': svg_title(f'modules/gates/{g}.svg'), 'chips': svg_chips(f'modules/gates/{g}.svg')} for g in GATES]
 topics += [{'id': 'slide/' + sid, 'group': 'Slides', 'title': f'{i + 1}. {slide_title(sid)}', 'n': i + 1}
@@ -151,8 +153,12 @@ $('#list').addEventListener('click', () => { if (matchMedia('(max-width: 760px)'
 const urlOf = id => id + '.svg';
 function idOfUrl(u) {  // an absolute URL of a drawing -> topic id, or null
   const base = new URL('./', location.href).href;
-  if (!u.startsWith(base) || !/\.svg$/.test(u.split(/[?#]/)[0])) return null;
-  const id = u.slice(base.length).split(/[?#]/)[0].replace(/\.svg$/, '');
+  const path = u.startsWith(base) ? u.slice(base.length).split(/[?#]/)[0] : null;
+  if (!path) return null;
+  const pg = TOPICS.find(t => t.page === path);
+  if (pg) return pg.id;
+  if (!/\.svg$/.test(path)) return null;
+  const id = path.replace(/\.svg$/, '');
   return TOPICS.some(t => t.id === id) ? id : null;
 }
 function route() {
@@ -166,10 +172,10 @@ async function show(t) {
   cur = t; mark();
   $('#title').textContent = t.title;
   document.title = t.title + ' · Toy CPU encyclopaedia';
-  if (t.n) {
+  if (t.n || t.page) {
     document.body.classList.add('slidemode');
     stage.style.display = 'none'; frame.style.display = 'block';
-    const src = '../index.html#' + t.n;
+    const src = t.page || '../index.html#' + t.n;
     if (frame.getAttribute('src') !== src) frame.setAttribute('src', src);
     $('#raw').href = src;
     return;
@@ -264,11 +270,11 @@ $('#prev').onclick = () => step(-1); $('#next').onclick = () => step(1);
 $('#in').onclick = () => zoomAt(1.25, ...centre()); $('#out').onclick = () => zoomAt(0.8, ...centre());
 $('#pct').onclick = fit;
 $('#one').onclick = () => { const [cx, cy] = centre(); zoomAt(1 / k, cx, cy); };
-addEventListener('resize', () => { if (svgEl && !cur.n) fit(); });
+addEventListener('resize', () => { if (svgEl && !cur.n && !cur.page) fit(); });
 addEventListener('keydown', e => {
   if (e.target.matches('input')) { if (e.key === 'Escape') e.target.blur(); return; }
   if (e.metaKey || e.ctrlKey || e.altKey) return;
-  const slide = cur && cur.n;
+  const slide = cur && (cur.n || cur.page);
   const m = { '[': () => step(-1), ']': () => step(1), 't': () => $('#menu').click(), '/': () => { e.preventDefault(); $('#q').focus(); } };
   if (!slide) Object.assign(m, { '+': () => $('#in').click(), '=': () => $('#in').click(), '-': () => $('#out').click(), '0': fit, '1': () => $('#one').click(),
     'ArrowLeft': () => { tx += 80; apply(); }, 'ArrowRight': () => { tx -= 80; apply(); }, 'ArrowUp': () => { ty += 80; apply(); }, 'ArrowDown': () => { ty -= 80; apply(); } });

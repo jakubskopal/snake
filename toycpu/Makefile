@@ -2,14 +2,15 @@
 # Needs Icarus Verilog (sudo apt install iverilog).
 #
 #   make         run the example programs and check what they show
+#   make board   the same programs on the board's wiring (board/board_cpu.v)
 #   make pages   regenerate deck/project/modules/*.svg and the encyclopaedia (deck/project/atlas.html) from tools/
 #   make clean
 
 # What countdown.hex shows: FF FE FD ... 01 00, as one hex string.
 COUNTDOWN := $(shell seq 255 -1 0 | xargs printf %02X)
 
-.PHONY: test countdown pause add buttons pages clean
-test: countdown pause add buttons
+.PHONY: test countdown pause add buttons board pages clean
+test: countdown pause add buttons board
 
 toycpu_tb.vvp: toycpu.v hex7seg.v toycpu_tb.v
 	iverilog -g2005 -Wall -o $@ toycpu_tb.v toycpu.v hex7seg.v
@@ -32,7 +33,20 @@ pages:
 	python3 tools/modules.py --deck deck
 	python3 tools/gates.py --deck deck
 	python3 tools/board.py --deck deck
+	python3 tools/wiring.py --deck deck --verilog board/board_cpu.v
 	python3 tools/atlas.py --deck deck
 
 clean:
-	rm -f toycpu_tb.vvp
+	rm -f toycpu_tb.vvp board/board_tb.vvp
+
+# The board: the same programs on board/board_cpu.v, the chip-by-chip model of
+# the wiring list (generated from tools/netlist.py by `make pages`).
+board/board_tb.vvp: board/board_cpu.v board/chips.v hex7seg.v toycpu_tb.v
+	iverilog -g2005 -o $@ toycpu_tb.v board/board_cpu.v board/chips.v hex7seg.v
+
+board: board/board_tb.vvp
+	vvp -n $< +prog=countdown.hex +expect=$(COUNTDOWN) | tail -1 | grep -q PASS
+	vvp -n $< +prog=countdown.hex +press=RED +at=40 +press2=GREEN +at2=120 +expect=$(COUNTDOWN) | tail -1 | grep -q PASS
+	vvp -n $< +prog=add.hex +expect=2A | tail -1 | grep -q PASS
+	vvp -n $< +prog=buttons.hex +press=GREEN +at=20 +expect=02 | tail -1 | grep -q PASS
+	@echo "board: 4 PASS"

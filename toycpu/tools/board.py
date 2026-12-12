@@ -4,7 +4,7 @@
 
 Writes deck/project/modules/board.svg. One hole = 2.54 mm (0.1 inch).
 """
-import os, sys, argparse
+import os, re, sys, argparse
 sys.path.insert(0, os.path.dirname(__file__))
 from modlib import *
 
@@ -37,22 +37,9 @@ def hy(j):
     return OY + P * (j + .5)
 
 
-# (type, role, page, x of pin 1, y of the top pin row); notch on the left, pin 1 bottom left
-ROWS = [  # each row: +5 V rail, chips, ground rail
-    (2, 12, [('555', 'clock', 'clock', 7, 4), ('74x74', 'fetch, halt', 'control', 18, 4),
-             ('74x154', 'opcode decoder', 'control', 29, 4), ('74x00', 'control', 'control', 45, 4),
-             ('74x08', 'control', 'control', 56, 4), ('74x04', 'control', 'control', 67, 4)]),
-    (14, 21, [('74x161', 'PC', 'pc', 4, 16), ('74x157', 'address mux', 'addrmux', 15, 16),
-              ('74x189', 'RAM bits 0–3', 'memory', 26, 16), ('74x189', 'RAM bits 4–7', 'memory', 37, 16),
-              ('74x04', 'RAM out 0–5', 'memory', 48, 16), ('74x04', 'RAM out 6–7', 'memory', 58, 16),
-              ('74x377', 'IR', 'ir', 69, 16)]),
-    (23, 30, [('74x74', 'B latches', 'buttons', 4, 25), ('74x244', 'buttons → data', 'buttons', 15, 25),
-              ('74x157', 'A mux 0–3', 'amux', 29, 25), ('74x157', 'A mux 4–7', 'amux', 40, 25),
-              ('74x377', 'A', 'areg', 51, 25), ('74x02', 'A = 0 ?', 'zero', 65, 25), ('74x21', 'A = 0 ?', 'zero', 76, 25)]),
-    (32, 39, [('74x86', 'SUB: flip m', 'adder', 4, 34), ('74x86', 'SUB: flip m', 'adder', 15, 34),
-              ('74x283', 'adder 0–3', 'adder', 26, 34), ('74x283', 'adder 4–7', 'adder', 37, 34),
-              ('DM9368', 'high digit', 'display', 65, 34), ('DM9368', 'low digit', 'display', 77, 34)]),
-]
+import netlist as N
+# each row: +5 V rail, ground rail, chips as (type, role, page, x of pin 1, y of the top pin row, ref)
+ROWS = [(v, g, [(*N.CHIPS[r], r) for r in refs]) for v, g, refs in N.ROWS]
 
 
 def hole_pattern():
@@ -61,7 +48,7 @@ def hole_pattern():
             f'<circle cx="{P / 2}" cy="{P / 2}" r="{P * .15:.2f}" fill="#0A0C0F"/></pattern></defs>')
 
 
-def chip(t, role, link, x, y, v, g):
+def chip(t, role, link, x, y, ref, v, g):
     n = PINS_ALL[t]
     half = n // 2
     wide = 6 if t == '74x154' else 3            # 0.6 inch or 0.3 inch between the pin rows
@@ -78,11 +65,68 @@ def chip(t, role, link, x, y, v, g):
     cy = (y0 + y1) / 2
     s += mono(cx, cy - 1 if wide == 3 else cy - 8, t + WJ, 13, INK, 'middle', 700)
     s += text(cx, cy + 13 if wide == 3 else cy + 10, role, 11, col, SANS, 'middle')
+    s += text(hx(x) - P * .4, hy(y) - P * .8, ref, 11, INK, MONO, weight=700)          # its U number
     # its 100 nF decoupling capacitor, from the +5 V rail to ground, just left of the chip
     cxp = hx(x) - P * 1.5
     s += (f'<path d="M{cxp:g} {hy(v):g}V{hy(g):g}" stroke="#7E8796" stroke-width="1.5"/>'
           f'<rect x="{cxp - 4:g}" y="{(hy(y) + hy(y + wide)) / 2 - 7:g}" width="8" height="14" rx="3" fill="#C9A23A"/>')
     return f'<a href="{link}.svg">{s}</a>'
+
+
+# wire colours by what they carry
+GROUPS = [('data', AMB, lambda n: re.match(r'dn?\d$', n)),
+          ('A, adder', TEAL, lambda n: re.match(r'(a|amux|sum|m)\d$', n) or n == 'carry'),
+          ('address', BLUE, lambda n: re.match(r'(addr|pc|n|op)\d$', n)),
+          ('clock', INK, lambda n: n in ('clk', 'clk_n', 'osc', 'halted_n')),
+          ('segments', '#B39DDB', lambda n: n.startswith('DS')),
+          ('control', PINK, lambda n: True)]
+
+
+def group(net):
+    return next(c for _n, c, f in GROUPS if f(net))
+
+
+def wires():
+    """Every wire of the wiring list, straight from pin to pin, seen through the board."""
+    s = []
+    for net, ends in N.NETS.items():
+        if len(ends) < 2 or net in ('dis', 'rv', 'thr', 'ctrl'):
+            continue
+        ch = N.chain(ends)
+        c = group(net)
+        d = ''.join(f'M{hx(N.pin_xy(*a)[0]):g} {hy(N.pin_xy(*a)[1]):g}L{hx(N.pin_xy(*b)[0]):g} {hy(N.pin_xy(*b)[1]):g}' for a, b in zip(ch, ch[1:]))
+        s.append(f'<path d="{d}" stroke="{c}" stroke-width="2" stroke-opacity=".8" fill="none" stroke-linecap="round"/>')
+    # inputs tied to a rail: a short green or red stub
+    for lvl, ends in N.TIE.items():
+        for e in ends:
+            x, y = N.pin_xy(*e)
+            s.append(f'<circle cx="{hx(x):g}" cy="{hy(y):g}" r="3.5" fill="{GREEN if lvl == "VCC" else RED}"/>')
+    return '<g class="wires">' + ''.join(s) + '</g>'
+
+
+def kind_legend(ly):
+    return (f'<rect x="{OX + 400}" y="{ly - 13}" width="26" height="16" rx="3" fill="{BODY}" stroke="{AMB}" stroke-width="2"/>'
+            + text(OX + 434, ly, 'remembers', 14, AMB, MONO)
+            + f'<rect x="{OX + 540}" y="{ly - 13}" width="26" height="16" rx="3" fill="{BODY}" stroke="{TEAL}" stroke-width="2"/>'
+            + text(OX + 574, ly, 'computes', 14, TEAL, MONO)
+            + f'<rect x="{OX + 670}" y="{ly - 13}" width="26" height="16" rx="3" fill="{BODY}" stroke="{DIM}" stroke-width="2"/>'
+            + text(OX + 704, ly, 'glue', 14, DIM, MONO))
+
+
+def wire_legend(ly):
+    s, x = '', OX + 380
+    for name, c, _f in GROUPS:
+        s += f'<path d="M{x} {ly - 5}H{x + 22}" stroke="{c}" stroke-width="3" stroke-linecap="round"/>' + text(x + 28, ly, name, 13, c, MONO)
+        x += 40 + len(name) * 8
+    return s
+
+
+def toggle(xr, ly, wired):
+    """The switch between the two drawings: a pill at the right end of the legend line."""
+    label, href = ('hide the wires', 'board.svg') if wired else ('show the wires', 'board-wires.svg')
+    w = 150
+    return (f'<a href="{href}"><rect x="{xr - w}" y="{ly - 20}" width="{w}" height="28" rx="14" fill="{BOX}" stroke="{PINK}" stroke-width="2"/>'
+            + text(xr - w / 2, ly - 1, label, 14, PINK, SANS, 'middle', 700) + '</a>')
 
 
 def rail(j, color, x0=1, x1=NX - 2):
@@ -116,7 +160,7 @@ def digit(i, j, link):
     return f'<a href="{link}.svg">{s}</a>'
 
 
-def draw():
+def draw(wired):
     b = [hole_pattern()]
     W, H = NX * P, NY * P
     b.append(f'<rect x="{OX - 6}" y="{OY - 6}" width="{W + 12}" height="{H + 12}" rx="10" fill="{BOARD}" stroke="#3B5446" stroke-width="2"/>')
@@ -141,6 +185,8 @@ def draw():
              + text(hx(3.5), hy(9), 'speed', 11, BLUE, SANS, 'middle', 700) + '</a>')
     b.append(f'<circle cx="{hx(13):g}" cy="{hy(9):g}" r="{P * .9:g}" fill="#1D3B57" stroke="{DIM}" stroke-width="1.5"/>'
              + text(hx(13), hy(11) + 2, '10 µF', 10, DIM, MONO, 'middle'))
+    b.append(resistor(12, 2, '1k') + resistor(14, 3, '1k'))
+    b.append(f'<circle cx="{hx(11):g}" cy="{hy(9.5):g}" r="{P * .6:g}" fill="#C9A23A"/>' + text(hx(10.4), hy(11) + 2, '10n', 10, DIM, MONO, 'middle'))
     # power in, top right, with its bulk capacitor
     b.append(f'<rect x="{hx(80) - P / 2:g}" y="{hy(4) - P / 2:g}" width="{P * 8:g}" height="{P * 5:g}" rx="4" fill="#2A2F38" stroke="{GREEN}" stroke-width="2"/>'
              + text(hx(83.5), hy(6) + 2, '5 V in', 14, INK, SANS, 'middle', 700) + text(hx(83.5), hy(7.5) + 2, 'USB-C', 11, DIM, SANS, 'middle'))
@@ -149,14 +195,20 @@ def draw():
     # the front edge: buttons with their pull-ups, the two digits under their DM9368 drivers
     b.append(f'<a href="buttons.svg">{button(4, 47, "RED", RED)}{resistor(9, 44)}{button(12, 47, "GREEN", GREEN)}{resistor(17, 44)}</a>')
     b.append(f'<a href="control.svg">{button(21, 47, "RESET", "#5A6273")}{resistor(26, 44)}</a>')
+    b.append(f'<circle cx="{hx(28):g}" cy="{hy(49):g}" r="{P * .8:g}" fill="#1D3B57" stroke="{DIM}" stroke-width="1.5"/>' + text(hx(28), hy(51) + 2, '1 µF', 10, DIM, MONO, 'middle'))
     b.append(digit(66, 43, 'display') + digit(78, 43, 'display'))
     # free room: the RAM starts empty, so a real board needs a way to load the program
     fx0, fy0, fx1, fy1 = hx(31) - P / 2, hy(43) - P / 2, hx(61) + P / 2, hy(52) + P / 2
     b.append(f'<rect x="{fx0:g}" y="{fy0:g}" width="{fx1 - fx0:g}" height="{fy1 - fy0:g}" rx="6" fill="none" stroke="{PINK}" stroke-width="2" stroke-dasharray="8 6"/>'
              + text((fx0 + fx1) / 2, fy0 + 34, 'free: room for a program loader', 16, PINK, SANS, 'middle', 700)
              + text((fx0 + fx1) / 2, fy0 + 58, 'the RAM is empty at power-up (not designed yet)', 13, DIM, SANS, 'middle'))
+    if wired:
+        b.append(wires())
+    # the wiring list, below the board's left corner
+    b.append(f'<a href="../wiring.html"><rect x="{OX}" y="{OY + H + 26}" width="190" height="30" rx="15" fill="{BOX}" stroke="{PINK}" stroke-width="2"/>'
+             + text(OX + 95, OY + H + 46, 'wiring list, pin by pin', 14, PINK, SANS, 'middle', 700) + '</a>')
     # dimensions and a scale bar
-    b.append(f'<path d="M{OX} {OY + H + 30}H{OX + W}M{OX} {OY + H + 22}v16M{OX + W} {OY + H + 22}v16" stroke="{DIM}" stroke-width="1.5"/>'
+    b.append(f'<path d="M{OX + 210} {OY + H + 30}H{OX + W}M{OX + 210} {OY + H + 22}v16M{OX + W} {OY + H + 22}v16" stroke="{DIM}" stroke-width="1.5"/>'
              + mono(OX + W / 2, OY + H + 52, '233 mm · 91 holes', 15, DIM, 'middle'))
     b.append(f'<path d="M{OX + W + 30} {OY}V{OY + H}M{OX + W + 22} {OY}h16M{OX + W + 22} {OY + H}h16" stroke="{DIM}" stroke-width="1.5"/>'
              + f'<text transform="translate({OX + W + 52} {OY + H / 2}) rotate(90)" font-family="{MONO}" font-size="15" fill="{DIM}" text-anchor="middle">160 mm · 63 holes</text>')
@@ -168,13 +220,8 @@ def draw():
              + text(OX + 138, ly, 'ground', 14, RED, MONO, weight=700)
              + f'<rect x="{OX + 225}" y="{ly - 12}" width="8" height="14" rx="3" fill="#C9A23A"/>'
              + text(OX + 240, ly, '100 nF per chip', 14, DIM, MONO)
-             + f'<rect x="{OX + 400}" y="{ly - 13}" width="26" height="16" rx="3" fill="{BODY}" stroke="{AMB}" stroke-width="2"/>'
-             + text(OX + 434, ly, 'remembers', 14, AMB, MONO)
-             + f'<rect x="{OX + 540}" y="{ly - 13}" width="26" height="16" rx="3" fill="{BODY}" stroke="{TEAL}" stroke-width="2"/>'
-             + text(OX + 574, ly, 'computes', 14, TEAL, MONO)
-             + f'<rect x="{OX + 670}" y="{ly - 13}" width="26" height="16" rx="3" fill="{BODY}" stroke="{DIM}" stroke-width="2"/>'
-             + text(OX + 704, ly, 'glue', 14, DIM, MONO)
-             + text(OX + W, ly, 'click a chip to open its page', 14, DIM, SANS, 'end'))
+             + (wire_legend(ly) if wired else kind_legend(ly))
+             + toggle(OX + W, ly, wired))
     return ''.join(b)
 
 
@@ -191,10 +238,12 @@ NOTES = [
 
 
 def main():
-    svg, y = page('The board', ['26 chips on one perfboard, to scale'], 'Where each chip goes on a board you can build at home.', draw(), NOTES, H=1150)
-    os.makedirs(OUT, exist_ok=True)
-    open(os.path.join(OUT, 'board.svg'), 'w').write(svg)
-    print('board notes end y', round(y))
+    for wired, name, sub in ((False, 'board', 'Where each chip goes on a board you can build at home. Click a chip to open its page.'),
+                             (True, 'board-wires', 'Every wire of the wiring list, straight from pin to pin, as if you could see through the board.')):
+        svg, y = page('The board', ['26 chips on one perfboard, to scale'], sub, draw(wired), NOTES, H=1150)
+        os.makedirs(OUT, exist_ok=True)
+        open(os.path.join(OUT, name + '.svg'), 'w').write(svg)
+        print(name, 'notes end y', round(y))
 
 
 main()
