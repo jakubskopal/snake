@@ -318,18 +318,18 @@ def ev(fn, ins):
 
 
 GATES = {
-    'not': dict(title='NOT gate (inverter)', chips=[('', '74x04')], c=c_not, ins=['A'],
+    'not': dict(c_expr='Y = !A', title='NOT gate (inverter)', chips=[('', '74x04')], c=c_not, ins=['A'],
                 f=lambda s: {**s, 'Y': 1 - s['A']},
                 sub='Two transistors: the smallest CMOS circuit, and the building block of all the others.',
                 notes=['The two transistors share their input. When A is 0 the **P** transistor is on and connects Y to +5 V, so Y = 1. When A is 1 the **N** transistor is on and connects Y to ground, so Y = 0.',
                        'Exactly one of them conducts at any time, so the output is always driven firmly, and no current flows from +5 V to ground except for a moment while A switches.']),
-    'nand': dict(title='NAND gate', chips=[('', '74x00')], c=c_nand, ins=['A', 'B'],
+    'nand': dict(c_expr='Y = !(A & B)', title='NAND gate', chips=[('', '74x00')], c=c_nand, ins=['A', 'B'],
                  f=lambda s: {**s, 'Y': 1 - (s['A'] & s['B'])},
                  sub='Two P transistors side by side, two N transistors in a row.',
                  notes=['The two **N** transistors are **in series**: Y reaches ground only if A **and** B are both 1. Then Y = 0.',
                         'The two **P** transistors are **in parallel**: either one, with its input 0, connects Y to +5 V. So Y = 1 unless both inputs are 1.',
                         'NAND is the cheapest useful gate in CMOS (four transistors). AND costs six: NAND plus a NOT.']),
-    'nand3': dict(title='3-input NAND gate', chips=[('', '74x10')], c=c_nand3, ins=['A', 'B', 'C'],
+    'nand3': dict(c_expr='Y = !(A & B & C)', title='3-input NAND gate', chips=[('', '74x10')], c=c_nand3, ins=['A', 'B', 'C'],
                   combos=[(1, 1, 1), (0, 1, 1), (1, 0, 1), (0, 0, 0)],
                   tt=[(1, 1, 1, 0), (0, 'x', 'x', 1), ('x', 0, 'x', 1), ('x', 'x', 0, 1)],
                   f=lambda s: {**s, 'Y': 1 - (s['A'] & s['B'] & s['C'])},
@@ -337,23 +337,23 @@ GATES = {
                   notes=['The NAND idea with three inputs: ground is reached only through **all three** N transistors, so Y = 0 only when A, B and C are all 1.',
                          'Any input at 0 turns its P transistor on and pulls Y to +5 V.',
                          'A 74x74 holds each button press. Inside, it is NAND gates, some with three inputs: the buttons page shows one in its output latch.']),
-    'nor': dict(title='NOR gate', chips=[('', '74x02')], c=c_nor, ins=['A', 'B'],
+    'nor': dict(c_expr='Y = !(A | B)', title='NOR gate', chips=[('', '74x02')], c=c_nor, ins=['A', 'B'],
                 f=lambda s: {**s, 'Y': 1 - (s['A'] | s['B'])},
                 sub='The mirror image of NAND: P transistors in a row, N transistors side by side.',
                 notes=['The two **N** transistors are **in parallel**: if A **or** B is 1, Y is pulled to ground, Y = 0.',
                        'The two **P** transistors are **in series**: Y reaches +5 V only when both inputs are 0.',
                        'Two NOR gates feeding each other make the **SR latch** that stores each bit in the memory, the registers and the 555.']),
-    'and': dict(title='AND gate', chips=[('', '74x08')], c=c_and, ins=['A', 'B'],
+    'and': dict(c_expr='Y = A & B', title='AND gate', chips=[('', '74x08')], c=c_and, ins=['A', 'B'],
                 f=lambda s: {**s, 'X': 1 - (s['A'] & s['B']), 'Y': s['A'] & s['B']},
                 sub='A NAND followed by a NOT: six transistors.',
                 notes=['CMOS cannot build AND directly: a transistor network pulling up with P’s and down with N’s always inverts. So AND is a **NAND** (left) whose output X goes into a **NOT** (right).',
                        'X = 0 only when A and B are both 1; the inverter turns that into Y = 1.']),
-    'or': dict(title='OR gate', chips=['inside the', ('', '74x157'), ' and ', ('', '74x283')], c=c_or, ins=['A', 'B'],
+    'or': dict(c_expr='Y = A | B', title='OR gate', chips=['inside the', ('', '74x157'), ' and ', ('', '74x283')], c=c_or, ins=['A', 'B'],
                f=lambda s: {**s, 'X': 1 - (s['A'] | s['B']), 'Y': s['A'] | s['B']},
                sub='A NOR followed by a NOT: six transistors.',
                notes=['Like AND, OR is a NOR gate (left) plus an inverter (right).',
                       'Our CPU has no separate OR chip: OR gates sit inside the multiplexers, the adders and the RAM, and the control logic uses NAND on active-low signals instead, which is the same thing.']),
-    'and4': dict(title='4-input AND gate', chips=[('', '74x21')], c=c_and4, ins=['A', 'B', 'C', 'D'],
+    'and4': dict(c_expr='Y = A & B & C & D', title='4-input AND gate', chips=[('', '74x21')], c=c_and4, ins=['A', 'B', 'C', 'D'],
                  combos=[(1, 1, 1, 1), (0, 1, 1, 1), (1, 1, 0, 1), (0, 0, 0, 0)],
                  tt=[(1, 1, 1, 1, 1), (0, 'x', 'x', 'x', 0), ('x', 0, 'x', 'x', 0), ('x', 'x', 0, 'x', 0), ('x', 'x', 'x', 0, 0)],
                  f=lambda s: {**s, 'X': 1 - (s['A'] & s['B'] & s['C'] & s['D']), 'Y': s['A'] & s['B'] & s['C'] & s['D']},
@@ -361,13 +361,13 @@ GATES = {
                  notes=['The same idea as the 2-input AND, with four transistors in each network. Ground is reached only through **all four** N transistors in a row, so X = 0 only when every input is 1.',
                         'Any single 0 turns its P transistor on and pulls X back to +5 V. Then the NOT makes Y = 0.',
                         'In the zero detector, the four inputs are the four NOR outputs.']),
-    'xor': dict(title='XOR gate', chips=[('', '74x86')], c=c_xor, ins=['A', 'B'],
+    'xor': dict(c_expr='Y = A ^ B', title='XOR gate', chips=[('', '74x86')], c=c_xor, ins=['A', 'B'],
                 f=lambda s: {**s, 'A_': 1 - s['A'], 'B_': 1 - s['B'], 'Y': s['A'] ^ s['B']},
                 sub='Two switches pick either A or not-A, depending on B.',
                 notes=['A **transmission gate** is an N and a P transistor side by side, driven by opposite signals: both on or both off, a switch that passes 0s and 1s alike.',
                        'XOR is a choice: **Y = A when B = 0, and Y = Ā when B = 1**. The top switch passes A while B = 0; the bottom one passes Ā (from a NOT) while B = 1. A second NOT makes B̄ for the switches’ other gates.',
                        'In all 8 transistors. In the adder, XOR flips the bits of m for SUB and makes each sum bit.']),
-    'mux': dict(title='2→1 multiplexer', chips=[('', '74x157')], c=c_mux, ins=['S', 'A', 'B'],
+    'mux': dict(c_expr='Y = (A & !S) | (B & S)', title='2→1 multiplexer', chips=[('', '74x157')], c=c_mux, ins=['S', 'A', 'B'],
                 combos=[(0, 0, 1), (0, 1, 0), (1, 0, 1), (1, 1, 0)],
                 tt=[(0, 0, 'x', 0), (0, 1, 'x', 1), (1, 'x', 0, 0), (1, 'x', 1, 1)],
                 f=lambda s: {**s, 'S_': 1 - s['S'], 'Y': s['B'] if s['S'] else s['A']},
@@ -375,7 +375,7 @@ GATES = {
                 notes=['Each switch is a **transmission gate**, an N and a P transistor side by side with opposite gate signals, so it passes 0s and 1s alike. The NOT makes S̄ for the other gates.',
                        'S = 0: the top switch is on and Y = A. S = 1: the bottom one is on and Y = B. Exactly one is on at a time, so the two inputs never fight.',
                        'This is how a CMOS designer draws it: 6 transistors. The 74x157 datasheet shows the same choice as two ANDs and an OR per bit, **Y = A & !S | B & S**, plus an enable.']),
-    'buffer': dict(title='Tri-state buffer', chips=[('', '74x244')], c=c_buffer, ins=['OE_', 'A'],
+    'buffer': dict(c_expr='Y = !' + ov('OE') + ' ? A : Z', title='Tri-state buffer', chips=[('', '74x244')], c=c_buffer, ins=['OE_', 'A'],
                    combos=[(0, 0), (0, 1), (1, 0), (1, 1)],
                    f=lambda s: {**s, 'A_': 1 - s['A'], 'OE': 1 - s['OE_'], 'Y': s['A'] if s['OE_'] == 0 else 'Z'},
                    sub='An inverter with an on/off switch above and below it: the output can let go.',
@@ -407,7 +407,7 @@ def render(name):
             rows.append(cb + (g['f'](dict(zip(ins, cb)))['Y'],))
     RH = 30
     th = (len(rows) + 1) * RH + 20
-    sc = min(600 / cw, (1000 - 200 - th - 40) / ch, 1.25)
+    sc = min(600 / cw, (1000 - 200 - th - 90) / ch, 1.25)
     big = f'<g transform="translate({60 + (600 - cw * sc) / 2:.1f} 200) scale({sc:.3f})">{body}</g>'
     cols = [lab(n) for n in ins] + ['Y']
     CW = 74
@@ -424,6 +424,7 @@ def render(name):
             big += text(tx + CW * j + CW / 2, ty + RH * (r + 2) + 2, str(v), 20, VC.get(v, TXT), MONO, 'middle', 700)
     if 'tt' in g:
         big += text(tx + tw + 16, ty + RH - 2, 'x = 0 or 1', 17, DIM, MONO)
+    big += text(360, ty - 22, g['c_expr'].replace('& ', '&amp; '), 24, INK, MONO, 'middle', 700)
     big += (text(60, 1052, 'P', 18, AMB, MONO, weight=700) + text(78, 1052, ': on when its gate is 0', 18, DIM, MONO)
             + text(400, 1052, 'N', 18, TEAL, MONO, weight=700) + text(418, 1052, ': on when its gate is 1', 18, DIM, MONO))
     combos = g.get('combos') or [tuple(int(b) for b in format(i, f'0{len(g["ins"])}b')) for i in range(2 ** len(g['ins']))]
