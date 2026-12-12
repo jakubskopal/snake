@@ -47,10 +47,14 @@
   .regs b { color:var(--amb); font-weight:700; margin-right:6px; }
   .regs .bin { color:var(--dim); }
   table.mem { width:100%; border-collapse:collapse; font:14px var(--mono); }
-  table.mem td { padding:2px 8px; }
+  table.mem td { padding:2px 6px; }
   table.mem td.pt { width:1.6em; color:var(--amb); padding-right:0; }
   table.mem td.ad { color:var(--dim); width:2em; }
-  table.mem td.hx { color:var(--teal); width:3em; }
+  table.mem td.hx { color:var(--teal); width:2.5em; }
+  table.mem td.lb { color:var(--amb); width:4em; padding-right:0; }
+  table.mem td.in { width:6.5em; white-space:pre; }
+  table.mem td.cm { color:var(--dim); font-size:13px; white-space:nowrap; }
+  .about { font-size:14px; color:#C9D1DE; margin:14px 0 0; line-height:1.5; }
   table.mem tr.pc td { background:#2A3346; }
   table.mem tr.wr td.hx { color:var(--pink); }
   pre.trace { font:13px/1.5 var(--mono); margin:0; white-space:pre; color:#C9D1DE; min-height:12em; }
@@ -84,6 +88,7 @@
       <div class="regs" id="regs"></div>
       <h2>Memory</h2>
       <table class="mem" id="mem"></table>
+      <p class="about" id="about"></p>
     </div>
   </div>
 
@@ -115,9 +120,18 @@
 // The two variants differ only in the program in memory and in opcode 9.
 const VARIANTS = {
   dec:   { name: 'with DEC', dec: true, slides: '../toycpu/deck/#8',
-           program: [0x1F,0x80,0x7E,0x90,0x4F,0x50,0x90,0x79, 0x60,0x50,0x90,0x90,0x70,0x69,0x00,0xFF] },
+           program: [0x1F,0x80,0x7E,0x90,0x4F,0x50,0x90,0x79, 0x60,0x50,0x90,0x90,0x70,0x69,0x00,0xFF],
+           // labels, data cells and comments, as on the program slide
+           labels: { 0: 'loop', 9: 'pause', 0xE: 'stop' }, data: [0xF],
+           comments: ['a = count', 'show it', 'zero? stop', 'a = a - 1', 'count = a', 'a = buttons', 'RED: 1 - 1 = 0', 'pause',
+                      'count on', 'a = buttons', '', 'GREEN: 2 - 1 - 1 = 0', 'resume', 'keep waiting', '', 'count'],
+           about: 'The count lives at F, because A is needed for the buttons: LDA [F] brings it back each round, DEC takes 1 off, STA [F] saves it. BTN puts 1 in A for RED, 2 for GREEN, 3 for both. DEC once and only RED gives 0, so JZ pause; in the pause loop DEC twice and only GREEN gives 0, so JZ loop.' },
   data1: { name: 'without DEC', dec: false, slides: '../toycpu-data1/deck/#8',   // F holds 01, which also runs as HLT
-           program: [0x1E,0x80,0x7F,0x3F,0x4E,0x50,0x3F,0x79, 0x60,0x50,0x3F,0x3F,0x70,0x69,0xFF,0x01] },
+           program: [0x1E,0x80,0x7F,0x3F,0x4E,0x50,0x3F,0x79, 0x60,0x50,0x3F,0x3F,0x70,0x69,0xFF,0x01],
+           labels: { 0: 'loop', 9: 'pause' }, data: [0xE, 0xF],
+           comments: ['a = count', 'show it', '0? F holds 01: HLT', 'a = a - 1', 'count = a', 'a = buttons', 'RED: 1 - 1 = 0', 'pause',
+                      'count on', 'a = buttons', '', 'GREEN: 2 - 1 - 1 = 0', 'resume', 'keep waiting', 'count', 'constant 1, run as HLT'],
+           about: 'The count lives at E, because A is needed for the buttons; F holds the constant 1 for SUB [F], since instructions take only addresses. BTN puts 1 in A for RED, 2 for GREEN, 3 for both. Subtract 1 and only RED gives 0, so JZ pause; in the pause loop subtract twice and only GREEN gives 0, so JZ loop. JZ F at the end jumps into the data: 01 runs as HLT.' },
 };
 const key = location.search.includes('data1') ? 'data1' : 'dec';
 const variant = VARIANTS[key], program = variant.program;
@@ -213,7 +227,9 @@ function render() {
 
   let rows = '';
   for (let i = 0; i < 16; i++) {
-    rows += `<tr class="${i === pc && !halted ? 'pc' : ''}${i === lastWrite ? ' wr' : ''}"><td class="pt">${i === pc && !halted ? '▶' : ''}</td><td class="ad">${HEX(i)}</td><td class="hx">${hex(mem[i])}</td><td>${dis(mem[i])}</td></tr>`;
+    const lab = variant.labels[i] ? variant.labels[i] + ':' : '';
+    const ins = variant.data.includes(i) ? `data ${hex(mem[i])}` : dis(mem[i]);
+    rows += `<tr class="${i === pc && !halted ? 'pc' : ''}${i === lastWrite ? ' wr' : ''}"><td class="pt">${i === pc && !halted ? '▶' : ''}</td><td class="ad">${HEX(i)}</td><td class="hx">${hex(mem[i])}</td><td class="lb">${lab}</td><td class="in">${ins}</td><td class="cm">${variant.comments[i] ? '; ' + variant.comments[i] : ''}</td></tr>`;
   }
   $('mem').innerHTML = rows;
   $('trace').innerHTML = [HEADER, ...traceLines].join('\n');
@@ -224,6 +240,7 @@ function render() {
 }
 
 $('vname').textContent = variant.name;
+$('about').textContent = variant.about;
 const otherKey = key === 'dec' ? 'data1' : 'dec';
 $('other').textContent = '⇄ ' + VARIANTS[otherKey].name;
 $('other').href = '?' + otherKey;
