@@ -53,6 +53,13 @@ def W(d):
     return wire(d, TXT, 3)
 
 
+def V(d, sig):
+    """A wire carrying signal sig: amber for 1, blue for 0 in the small pictures."""
+    if st_['s'] is None:
+        return W(d)
+    return wire(d, {1: AMB, 0: BLUE, 'Z': PINK}[st_['s'][sig]], 7)
+
+
 def vdd(x, y, w=40):
     return W(f'M{x - w} {y}H{x + w}') + text(x, y - 12, '+5 V', FS['n'] - 4, AMB, MONO, 'middle')
 
@@ -195,14 +202,14 @@ def tg(cx, cy, ns, ps):
 def c_xor():
     LINK['prefix'] = ''
     s = ''
-    s += text(40, 136, 'A', FS['n'] + 2, INK, MONO, weight=700) + W('M40 150H340') + W('M100 150V430H140') + dot(100, 150, TXT)
+    s += text(40, 136, 'A', FS['n'] + 2, INK, MONO, weight=700) + V('M40 150H340', 'A') + V('M100 150V430H140', 'A') + dot(100, 150, TXT)
     g, i, o = g_not(140, 430); s += g
-    s += W(f'M{o[0]} 430H340') + text(o[0] + 14, 418, ov('A'), FS['n'], TXT, MONO, weight=700)
+    s += V(f'M{o[0]} 430H340', 'A_') + text(o[0] + 14, 418, ov('A'), FS['n'], TXT, MONO, weight=700)
     s += tg(380, 150, 'B_', 'B') + tg(380, 430, 'B', 'B_')
-    s += W('M420 150H500V430H420')
+    s += V('M420 150H500V430H420', 'Y')
     s += outp(500, 290, 560)
-    s += text(40, 596, 'B', FS['n'] + 2, INK, MONO, weight=700) + W('M40 610H140')
-    g, i, o = g_not(140, 610); s += g + W(f'M{o[0]} 610H230') + text(240, 618, ov('B'), FS['n'], TXT, MONO, weight=700)
+    s += text(40, 596, 'B', FS['n'] + 2, INK, MONO, weight=700) + V('M40 610H140', 'B')
+    g, i, o = g_not(140, 610); s += g + V(f'M{o[0]} 610H230', 'B_') + text(240, 618, ov('B'), FS['n'], TXT, MONO, weight=700)
     LINK['prefix'] = 'gates/'
     return s, 700, 660
 
@@ -210,13 +217,13 @@ def c_xor():
 def c_mux():
     LINK['prefix'] = ''
     s = ''
-    s += text(40, 136, 'A', FS['n'] + 2, INK, MONO, weight=700) + W('M40 150H340')
-    s += text(40, 416, 'B', FS['n'] + 2, INK, MONO, weight=700) + W('M40 430H340')
+    s += text(40, 136, 'A', FS['n'] + 2, INK, MONO, weight=700) + V('M40 150H340', 'A')
+    s += text(40, 416, 'B', FS['n'] + 2, INK, MONO, weight=700) + V('M40 430H340', 'B')
     s += tg(380, 150, 'S_', 'S') + tg(380, 430, 'S', 'S_')
-    s += W('M420 150H500V430H420')
+    s += V('M420 150H500V430H420', 'Y')
     s += outp(500, 290, 560)
-    s += text(40, 596, 'S', FS['n'] + 2, INK, MONO, weight=700) + W('M40 610H140')
-    g, i, o = g_not(140, 610); s += g + W(f'M{o[0]} 610H230') + text(240, 618, ov('S'), FS['n'], TXT, MONO, weight=700)
+    s += text(40, 596, 'S', FS['n'] + 2, INK, MONO, weight=700) + V('M40 610H140', 'S')
+    g, i, o = g_not(140, 610); s += g + V(f'M{o[0]} 610H230', 'S_') + text(240, 618, ov('S'), FS['n'], TXT, MONO, weight=700)
     LINK['prefix'] = 'gates/'
     return s, 700, 660
 
@@ -329,6 +336,10 @@ def render(name):
     rows = (len(combos) + 1) // 2
     cw2, ch2 = 300, 420
     minis = text(700, 200, 'Every input, and what is on', 22, INK, HEAD, weight=700)
+    if name in ('xor', 'mux'):  # these two pass values through switches: colour the wires by value
+        minis += (wire('M1040 193H1070', AMB, 5) + text(1078, 200, '1', 18, AMB, MONO, weight=700)
+                  + wire('M1110 193H1140', BLUE, 5) + text(1148, 200, '0', 18, BLUE, MONO, weight=700)
+                  + text(1172, 200, 'on the wires', 18, DIM, MONO))
     for k, cb in enumerate(combos):
         s0 = dict(zip(g['ins'], cb))
         st_['s'] = g['f'](s0)
