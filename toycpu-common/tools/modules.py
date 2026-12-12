@@ -318,6 +318,7 @@ def pc():
              'Counting is **binary +1**: a bit flips when all the bits below it are 1. The AND chain on the left computes exactly that “carry” for each bit, starting from the count enable ③, and the **XOR** flips the bit when its carry is 1.',
              'The **mux** in front of each flip-flop chooses: when ~LOAD~ ② is low, take D (the jump target n) instead of the +1 value.',
              'So in FETCH (③ = 1) the PC steps to the next instruction; in EXECUTE it holds, unless JMP, or JZ with Z = 1, pulls ~LOAD~ low and it jumps.',
+             '**ENP and ENT** are the chip’s two count enables: it counts only when both are 1. Two, so 74x161s can be chained into a wider counter: ENT also gates the carry out (RCO), which feeds the next chip’s ENT. One chip is enough for our 4-bit PC, so both are tied to FETCH ③.',
              'The real chip builds this from J-K flip-flops and a few more gates (it also has ~CLR~ for reset), but it computes the same thing.']
     return page('PC: program counter', [('', '74x161')], 'Holds the address of the next instruction, and counts.', ''.join(b), notes)
 
