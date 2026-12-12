@@ -61,6 +61,7 @@
   pre.trace .out { color:var(--teal); }
   pre.trace .ev { color:var(--pink); }
   pre.trace .hd { color:var(--dim); }
+  pre.trace .hd b { color:var(--amb); }
   footer { margin-top:24px; font-size:14px; color:var(--dim); }
   code { font-family:var(--mono); }
 </style>
@@ -109,7 +110,7 @@
   </div>
 
   <div class="card">
-    <h2>Trace: each instruction run, and A after it</h2>
+    <h2>Trace: each instruction run, and A and B after it</h2>
     <pre class="trace" id="trace"></pre>
   </div>
 
@@ -141,8 +142,10 @@ let mem, pc, a, b, halted, shown, lastWrite;
 const hex = (v) => v.toString(16).toUpperCase().padStart(2, '0');
 const HEX = (v) => v.toString(16).toUpperCase();
 // One trace line; the column headings go through it too, so they line up.
-const row = (ad, code, ins, ah, ab, ad10) => `${ad.padStart(4)}  ${code.padEnd(4)}  ${ins.padEnd(11)}  ${ah.padEnd(5)}  ${ab.padEnd(9)}  ${ad10.padStart(5)}`;
-const HEADER = `<span class="hd">${row('addr', 'code', 'instruction', 'A hex', 'A binary', 'A dec')}</span>`;
+const row = (ad, code, ins, ah, ab, ad10, bb, bd) => `${ad.padStart(4)}  ${code.padEnd(4)}  ${ins.padEnd(11)}  ${ah.padEnd(5)}  ${ab.padEnd(9)}  ${ad10.padStart(5)}  ${bb.padStart(5)}  ${bd.padStart(5)}`;
+// PC: where the instruction was, IR: its machine code; A and B after it ran.
+const HEADER = `<span class="hd">${row('PC', 'IR', 'instruction', 'A hex', 'A binary', 'A dec', 'B bin', 'B dec')
+  .replace(/\b(PC|IR|A|B)\b/g, '<b>$1</b>')}</span>`;
 const bin8 = (v) => v.toString(2).padStart(8, '0').replace(/(....)(....)/, '$1 $2');
 
 function reset() {
@@ -174,7 +177,7 @@ function step() {
     case 0x8: shown = a; note = '-> display'; break;            // DSP
     case 0x9: if (variant.dec) a = (a - 1) & 0xFF; break;       // DEC (spare without it)
   }
-  addTrace(row(HEX(at), hex(ir), dis(ir), hex(a), bin8(a), String(a)) + (note ? `   <span class="${op === 8 || op === 0 ? 'out' : 'ev'}">${note}</span>` : ''));
+  addTrace(row(HEX(at), hex(ir), dis(ir), hex(a), bin8(a), String(a), b.toString(2).padStart(2, '0'), String(b)) + (note ? `   <span class="${op === 8 || op === 0 ? 'out' : 'ev'}">${note}</span>` : ''));
   render();
 }
 
@@ -222,7 +225,7 @@ function render() {
 
   $('regs').innerHTML =
     `<span><b>PC</b>${HEX(pc)}</span><span><b>IR</b>${hex(mem[pc])} <span class="bin">${dis(mem[pc]).padEnd(9)}</span></span>` +
-    `<span><b>A</b>${hex(a)} <span class="bin">${bin8(a)} ${String(a).padStart(3)}</span></span><span><b>B</b>${b.toString(2).padStart(2, '0')}</span>`;
+    `<span><b>A</b>${hex(a)} <span class="bin">${bin8(a)} ${String(a).padStart(3)}</span></span><span><b>B</b>${b.toString(2).padStart(2, '0')} <span class="bin">${b}</span></span>`;
   // IR shows what will be fetched next, the cell PC points at.
 
   let rows = '';
