@@ -190,14 +190,17 @@ def latch_inside():
     """'Inside each D latch': heading at y 830, drawing to about y 1060."""
     b = []
     b.append(text(60, 830, 'Inside each D latch', 26, INK, HEAD, weight=700))
-    b.append(wire('M60 900H220') + mono(60, 890, 'D', 18, TXT))
-    b.append(wire('M60 1000H300', BLUE) + mono(60, 990, 'open', 18, BLUE))
+    b.append(wire('M60 900H150') + mono(60, 890, 'D', 18, TXT))
+    b.append(wire('M60 1000H290', BLUE) + mono(60, 990, 'open', 18, BLUE))
     gs, is_, os_ = g_and(320, 900); b.append(gs)
     gr, ir_, or_ = g_and(320, 1000); b.append(gr)
-    nd, ind, ond = g_not(220, 960); b.append(nd)
-    b.append(wire(f'M200 900V960H220') + dot(200, 900) + wire(f'M220 900H{is_[0][0]}'))
-    b.append(wire(f'M{ond[0]} 960H300V{ir_[0][1]}H{ir_[0][0]}'))
-    b.append(wire(f'M300 1000V{is_[1][1]}H{is_[1][0]}'.replace('M300 1000', 'M300 1000') ) + wire(f'M300 1000V{ir_[1][1]}H{ir_[1][0]}'))
+    nd, ind, ond = g_not(180, 960); b.append(nd)
+    b.append(wire(f'M150 900V960H180') + dot(150, 900) + wire(f'M150 900H{is_[0][0]}'))
+    b.append(wire(f'M{ond[0]} 960H255V{ir_[0][1]}H{ir_[0][0]}'))
+    # open rises at x 310 to the top AND and hops over the not-D wire on its way
+    yx = ir_[0][1]
+    b.append(wire(f'M290 1000V{yx + 9}a9 9 0 0 0 0 -18V{is_[1][1]}H{is_[1][0]}', BLUE)
+             + wire(f'M290 1000V{ir_[1][1]}H{ir_[1][0]}', BLUE) + dot(290, 1000, BLUE))
     lt, lp = sr_latch(440, 880); b.append(lt)
     b.append(wire(f'M{os_[0]} {os_[1]}H420V{lp["S"][1]}H{lp["S"][0]}'))
     b.append(wire(f'M{or_[0]} {or_[1]}H420V{lp["R"][1]}H{lp["R"][0]}'))
