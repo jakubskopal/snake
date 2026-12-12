@@ -7,7 +7,7 @@
 #   make test     boot it headless and check the greeting arrives on serial
 #   make debug    boot it stopped, waiting for GDB on :1234
 #   make web      build build/web/, a browser version running on v86, plus
-#                 the slide decks (deck/, toycpu/deck/, toycpu-data1/deck/) under build/web/
+#                 the slide decks (deck/, toycpu/deck/) under build/web/
 #   make serve    serve build/web/ on http://localhost:8086
 #   make clean    remove build/
 # ---------------------------------------------------------------------------
@@ -87,10 +87,9 @@ debug: $(IMG)
 WEB := $(BUILD)/web
 
 DECK   := $(shell find deck -type f)
-TOYDECK := $(shell find -L toycpu/deck -type f)
-TOYDECK_DATA1 := $(shell find -L toycpu-data1/deck -type f)
+TOYDECK := $(shell find toycpu/deck -type f)
 
-web: $(WEB)/index.html $(WEB)/snake.img $(WEB)/deck/index.html $(WEB)/toycpu/deck/index.html $(WEB)/toycpu-data1/deck/index.html $(WEB)/toycpu-emu/index.html
+web: $(WEB)/index.html $(WEB)/snake.img $(WEB)/deck/index.html $(WEB)/toycpu/deck/index.html $(WEB)/toycpu-emu/index.html
 
 $(WEB)/index.html: web/index.html | $(BUILD)
 	@mkdir -p $(WEB)
@@ -109,17 +108,10 @@ $(WEB)/deck/index.html: $(DECK) | $(BUILD)
 $(WEB)/toycpu/deck/index.html: $(TOYDECK) | $(BUILD)
 	@mkdir -p $(WEB)/toycpu
 	rm -rf $(WEB)/toycpu/deck
-	cp -rL toycpu/deck $(WEB)/toycpu/deck
+	cp -r toycpu/deck $(WEB)/toycpu/deck
 
-# The second variant of the toy CPU (no DEC; the constant 1 at F doubles
-# as HLT) lives in toycpu-data1/, its deck at toycpu-data1/deck/.
-$(WEB)/toycpu-data1/deck/index.html: $(TOYDECK_DATA1) | $(BUILD)
-	@mkdir -p $(WEB)/toycpu-data1
-	rm -rf $(WEB)/toycpu-data1/deck
-	cp -rL toycpu-data1/deck $(WEB)/toycpu-data1/deck
-
-# The toy CPU emulator page, one file for both variants (?dec, ?data1).
-$(WEB)/toycpu-emu/index.html: toycpu-common/emu/index.html | $(BUILD)
+# The toy CPU emulator page.
+$(WEB)/toycpu-emu/index.html: toycpu/emu/index.html | $(BUILD)
 	@mkdir -p $(WEB)/toycpu-emu
 	cp $< $@
 

@@ -1,16 +1,14 @@
 """Transistor-level (CMOS) pages for each gate type.
 
-    python3 gates.py --variant dec|data1 --deck <variant>/deck [names]
+    python3 gates.py --deck deck [names]
 """
 import os, sys, argparse
 from modlib import *
 
 _ap = argparse.ArgumentParser()
-_ap.add_argument('--variant', choices=['dec', 'data1'], required=True)
 _ap.add_argument('--deck', required=True)
 _ap.add_argument('only', nargs='*')
 ARGS = _ap.parse_args()
-DEC = ARGS.variant == 'dec'
 OUT = os.path.join(ARGS.deck, 'project', 'modules', 'gates')
 OFF = '#4A5366'
 FS = {'n': 22}
@@ -268,8 +266,7 @@ GATES = {
                   sub='Three P transistors side by side, three N transistors in a row.',
                   notes=['The NAND idea with three inputs: ground is reached only through **all three** N transistors, so Y = 0 only when A, B and C are all 1.',
                          'Any input at 0 turns its P transistor on and pulls Y to +5 V.',
-                         'A 74x74 holds each button press. Inside, it is NAND gates, some with three inputs: the buttons page shows one in its output latch.',
-                         *(['In Control, the decoder outputs are active low, so a 3-input NAND of ~ADD~, ~SUB~ and ~DEC~ is 1 for ADD **or** SUB **or** DEC.'] if DEC else [])]),
+                         'A 74x74 holds each button press. Inside, it is NAND gates, some with three inputs: the buttons page shows one in its output latch.']),
     'nor': dict(title='NOR gate', chips=[('', '74x02')], c=c_nor, ins=['A', 'B'],
                 f=lambda s: {**s, 'Y': 1 - (s['A'] | s['B'])},
                 sub='The mirror image of NAND: P transistors in a row, N transistors side by side.',

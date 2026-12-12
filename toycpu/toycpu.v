@@ -13,10 +13,9 @@
 //   6   JMP n   PC = n
 //   7   JZ  n   if (A == 0) PC = n
 //   8   DSP     display = A: two hex digits
-//   9   DEC     A = A - 1
-//   A-F         spare: do nothing (NOP)
+//   9-F         spare: do nothing (NOP)
 //
-// BTN, DSP and DEC ignore their operand.
+// BTN and DSP ignore their operand.
 // Every instruction takes two clock cycles: FETCH, then EXECUTE.
 
 `timescale 1ns/1ns
@@ -76,8 +75,7 @@ module toycpu (
                         4'h6: pc     <= n;          // JMP n
                         4'h7: if (a == 0) pc <= n;  // JZ n
                         4'h8: disp   <= a;          // DSP
-                        4'h9: a      <= a - 1;      // DEC
-                        default: ;                  // A-F: NOP
+                        default: ;                  // 9-F: NOP
                     endcase
                 end
             end

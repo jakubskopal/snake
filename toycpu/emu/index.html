@@ -7,7 +7,7 @@
 <!-- The emulator from the "whole CPU in TypeScript" slide, in the browser:
      slowed down, with real buttons, a display, reset, pause and step.
      One plain HTML file, no build step: open it straight from disk, or as
-     /toycpu-emu/ on the site. Both CPU variants: ?dec (default) or ?data1. -->
+     /toycpu-emu/ on the site. -->
 <style>
   :root { --bg:#F4F1EA; --ink:#12161F; --txt:#3A4150; --dim:#8A93A3; --amb:#F2A93B; --teal:#4FB3A9; --pink:#E879A6; --panel:#12161F; --mono:'JetBrains Mono','Courier New',monospace; }
   * { box-sizing: border-box; }
@@ -75,7 +75,7 @@
 </head>
 <body>
 <main>
-  <div class="eyebrow">Toy CPU · countdown.hex · <span id="vname"></span> · <a id="other" href="#"></a> · <a id="slides" href="#">← slides</a></div>
+  <div class="eyebrow">Toy CPU · countdown.hex · <a id="slides" href="../toycpu/deck/#8">← slides</a></div>
   <h1>The emulator, slowed down, with buttons</h1>
 
   <div class="grid">
@@ -125,25 +125,16 @@
 </main>
 
 <script>
-// The two variants differ only in the program in memory and in opcode 9.
-const VARIANTS = {
-  dec:   { name: 'with DEC', dec: true, slides: '../toycpu/deck/#8',
-           program: [0x1F,0x80,0x7E,0x90,0x4F,0x50,0x90,0x79, 0x60,0x50,0x90,0x90,0x70,0x69,0x00,0xFF],
-           // labels, data cells and comments, as on the program slide
-           labels: { 0: 'loop', 9: 'pause', 0xE: 'stop' }, data: [0xF],
-           comments: ['a = count', 'show it', 'zero? stop', 'a = a - 1', 'count = a', 'a = buttons', 'RED: 1 - 1 = 0', 'pause',
-                      'count on', 'a = buttons', '', 'GREEN: 2 - 1 - 1 = 0', 'resume', 'keep waiting', '', 'count'],
-           // {i:..} instruction, {l:..} label, {h:..} machine code, {a:..} address, {r:..} register
-           about: 'The count lives at {a:F}, because {r:A} is needed for the buttons: {i:LDA [F]} brings it back each round, {i:DEC} takes 1 off, {i:STA [F]} saves it. {i:BTN} puts {h:01} in {r:A} for RED, {h:02} for GREEN, {h:03} for both. {i:DEC} once and only RED gives {h:00}, so {i:JZ} {l:pause}; in the pause loop {i:DEC} twice and only GREEN gives {h:00}, so {i:JZ} {l:loop}.' },
-  data1: { name: 'without DEC', dec: false, slides: '../toycpu-data1/deck/#8',   // F holds 01, which also runs as HLT
-           program: [0x1E,0x80,0x7F,0x3F,0x4E,0x50,0x3F,0x79, 0x60,0x50,0x3F,0x3F,0x70,0x69,0xFF,0x01],
-           labels: { 0: 'loop', 9: 'pause' }, data: [0xE, 0xF],
-           comments: ['a = count', 'show it', '0? F holds 01: HLT', 'a = a - 1', 'count = a', 'a = buttons', 'RED: 1 - 1 = 0', 'pause',
-                      'count on', 'a = buttons', '', 'GREEN: 2 - 1 - 1 = 0', 'resume', 'keep waiting', 'count', 'constant 1, run as HLT'],
-           about: 'The count lives at {a:E}, because {r:A} is needed for the buttons; {a:F} holds the constant {h:01} for {i:SUB [F]}, since instructions take only addresses. {i:BTN} puts {h:01} in {r:A} for RED, {h:02} for GREEN, {h:03} for both. {i:SUB [F]} once and only RED gives {h:00}, so {i:JZ} {l:pause}; in the pause loop {i:SUB [F]} twice and only GREEN gives {h:00}, so {i:JZ} {l:loop}. {i:JZ F} at the end jumps into the data: {h:01} runs as {i:HLT}.' },
+// countdown.hex, with the labels, data cells and comments of the program slide.
+// F holds 01, which also runs as HLT.
+const PROG = {
+  program: [0x1E,0x80,0x7F,0x3F,0x4E,0x50,0x3F,0x79, 0x60,0x50,0x3F,0x3F,0x70,0x69,0xFF,0x01],
+  labels: { 0: 'loop', 9: 'pause' }, data: [0xE, 0xF],
+  comments: ['a = count', 'show it', '0? F holds 01: HLT', 'a = a - 1', 'count = a', 'a = buttons', 'RED: 1 - 1 = 0', 'pause',
+             'count on', 'a = buttons', '', 'GREEN: 2 - 1 - 1 = 0', 'resume', 'keep waiting', 'count', 'constant 1, run as HLT'],
+  about: 'The count lives at {a:E}, because {r:A} is needed for the buttons; {a:F} holds the constant {h:01} for {i:SUB [F]}, since instructions take only addresses. {i:BTN} puts {h:01} in {r:A} for RED, {h:02} for GREEN, {h:03} for both. {i:SUB [F]} once and only RED gives {h:00}, so {i:JZ} {l:pause}; in the pause loop {i:SUB [F]} twice and only GREEN gives {h:00}, so {i:JZ} {l:loop}. {i:JZ F} at the end jumps into the data: {h:01} runs as {i:HLT}.',
 };
-let key = new URLSearchParams(location.search).has('data1') ? 'data1' : 'dec';
-let variant = VARIANTS[key], program = variant.program;
+const program = PROG.program;
 
 // ---- the CPU: the same state and switch as emu.ts ----
 let mem, pc, a, b, halted, shown, lastWrite;
@@ -183,7 +174,6 @@ function step() {
     case 0x6: pc = n; break;                                    // JMP n
     case 0x7: if (a === 0) pc = n; break;                       // JZ  n
     case 0x8: shown = a; note = '-> display'; break;            // DSP
-    case 0x9: if (variant.dec) a = (a - 1) & 0xFF; break;       // DEC (spare without it)
   }
   addTrace(row(HEX(at), hex(ir), dis(ir), hex(a), bin8(a), String(a), b.toString(2).padStart(2, '0'), String(b)) + (note ? `   <span class="${op === 8 || op === 0 ? 'out' : 'ev'}">${note}</span>` : ''));
   render();
@@ -191,8 +181,7 @@ function step() {
 
 function dis(ir) {
   const op = ir >> 4, n = HEX(ir & 0xF);
-  return ['HLT', `LDA [${n}]`, `ADD [${n}]`, `SUB [${n}]`, `STA [${n}]`, 'BTN', `JMP ${n}`, `JZ  ${n}`, 'DSP',
-          variant.dec ? 'DEC' : '(spare)'][op] ?? '(spare)';
+  return ['HLT', `LDA [${n}]`, `ADD [${n}]`, `SUB [${n}]`, `STA [${n}]`, 'BTN', `JMP ${n}`, `JZ  ${n}`, 'DSP'][op] ?? '(spare)';
 }
 
 // ---- the clock ----
@@ -227,7 +216,7 @@ function drawJumps() {
   const jumps = [];
   for (let i = 0; i < 16; i++) {
     const op = mem[i] >> 4;
-    if ((op === 6 || op === 7) && !variant.data.includes(i)) jumps.push({ from: i, to: mem[i] & 15 });
+    if ((op === 6 || op === 7) && !PROG.data.includes(i)) jumps.push({ from: i, to: mem[i] & 15 });
   }
   jumps.sort((p, q) => Math.abs(p.from - p.to) - Math.abs(q.from - q.to));
   const lanes = [];
@@ -268,9 +257,9 @@ function render() {
 
   let rows = '';
   for (let i = 0; i < 16; i++) {
-    const lab = variant.labels[i] ? variant.labels[i] + ':' : '';
-    const ins = variant.data.includes(i) ? `data ${hex(mem[i])}` : dis(mem[i]);
-    rows += `<tr class="${i === pc && !halted ? 'pc' : ''}${i === lastWrite ? ' wr' : ''}"><td class="pt">${i === pc && !halted ? '▶' : ''}</td><td class="ad">${HEX(i)}</td><td class="hx">${hex(mem[i])}</td><td class="lb">${lab}</td><td class="in">${ins}</td><td class="cm">${variant.comments[i] ? '; ' + variant.comments[i] : ''}</td></tr>`;
+    const lab = PROG.labels[i] ? PROG.labels[i] + ':' : '';
+    const ins = PROG.data.includes(i) ? `data ${hex(mem[i])}` : dis(mem[i]);
+    rows += `<tr class="${i === pc && !halted ? 'pc' : ''}${i === lastWrite ? ' wr' : ''}"><td class="pt">${i === pc && !halted ? '▶' : ''}</td><td class="ad">${HEX(i)}</td><td class="hx">${hex(mem[i])}</td><td class="lb">${lab}</td><td class="in">${ins}</td><td class="cm">${PROG.comments[i] ? '; ' + PROG.comments[i] : ''}</td></tr>`;
   }
   $('mem').innerHTML = rows;
   drawJumps();
@@ -281,24 +270,7 @@ function render() {
   $('step').disabled = running || halted;
 }
 
-// Show one variant; the ⇄ link switches in place and updates the address.
-function showVariant() {
-  $('vname').textContent = variant.name;
-  $('about').innerHTML = variant.about.replace(/\{([ilhar]):([^}]*)\}/g, '<code class="$1">$2</code>');
-  const otherKey = key === 'dec' ? 'data1' : 'dec';
-  $('other').textContent = '⇄ ' + VARIANTS[otherKey].name;
-  $('other').href = '?' + otherKey;
-  $('slides').href = variant.slides;
-}
-showVariant();
-$('other').onclick = (e) => {
-  e.preventDefault();
-  key = key === 'dec' ? 'data1' : 'dec';
-  variant = VARIANTS[key]; program = variant.program;
-  history.replaceState(null, '', '?' + key);
-  showVariant();
-  const was = running || halted; reset(); setRunning(was);
-};
+$('about').innerHTML = PROG.about.replace(/\{([ilhar]):([^}]*)\}/g, '<code class="$1">$2</code>');
 $('red').onclick = () => { b |= 1; render(); };      // a press sets its latch at once
 $('green').onclick = () => { b |= 2; render(); };
 $('run').onclick = () => setRunning(!running);
