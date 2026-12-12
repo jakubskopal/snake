@@ -1,5 +1,6 @@
 """Primitives for the toy CPU module diagrams: gates, latches, chips, text."""
 import html
+import re
 
 BG = '#12161F'; BOX = '#1E2534'; INK = '#F4F1EA'; TXT = '#C9D1DE'; DIM = '#9AA4B5'
 RED = '#FF6B5E'; AMB = '#F2A93B'; TEAL = '#4FB3A9'; PINK = '#E879A6'; BLUE = '#6CB6FF'; GREEN = '#7BD88F'
@@ -58,7 +59,124 @@ def mono(x, y, t, size=20, fill=TXT, anchor='start', weight=None):
 def wire(d, color=DIM, w=2.5, arrow=False, dash=None):
     m = ' marker-end="url(#a-%s)"' % color[1:] if arrow else ''
     da = f' stroke-dasharray="{dash}"' if dash else ''
-    return f'<path d="{d}" fill="none" stroke="{color}" stroke-width="{w}"{da}{m}/>'
+    return f'<path class="wr" d="{d}" fill="none" stroke="{color}" stroke-width="{w}"{da}{m}/>'
+
+
+# ---------------------------------------------------------------- crossings
+HOP_R = 7
+_WIRE = re.compile(r'<path class="wr" d="([^"]*)"')
+_DOT = re.compile(r'<circle cx="(-?[\d.]+)" cy="(-?[\d.]+)" r="[\d.]+" fill="[^"]*"/>')
+_GRP = re.compile(r'<g transform="[^"]*">(?:(?!<g[ >]).)*?</g>', re.S)
+HOP_LOG = []
+
+
+def _segs(d):
+    """Straight segments of a path that uses only M L H V (any case); None for anything else."""
+    toks = re.findall(r'[A-Za-z]|-?[\d.]+(?:e-?\d+)?', d)
+    segs, x, y, cmd, i = [], 0.0, 0.0, None, 0
+    while i < len(toks):
+        t = toks[i]
+        if t.isalpha():
+            cmd = t; i += 1
+            if cmd not in 'MLHVmlhv':
+                return None
+            continue
+        c = cmd
+        if c in 'Mm':
+            nx, ny = float(toks[i]), float(toks[i + 1]); i += 2
+            x, y = (nx, ny) if c == 'M' else (x + nx, y + ny)
+            if segs or c in 'Mm':
+                segs.append(('M', x, y))
+            cmd = 'L' if c == 'M' else 'l'
+            continue
+        if c in 'Ll':
+            nx, ny = float(toks[i]), float(toks[i + 1]); i += 2
+            nx, ny = (nx, ny) if c == 'L' else (x + nx, y + ny)
+        elif c in 'Hh':
+            nx, ny = (float(toks[i]) if c == 'H' else x + float(toks[i])), y; i += 1
+        else:
+            nx, ny = x, (float(toks[i]) if c == 'V' else y + float(toks[i])); i += 1
+        segs.append(('L', nx, ny)); x, y = nx, ny
+    return segs
+
+
+def _hop_flat(svg):
+    dots = [(float(a), float(b)) for a, b in _DOT.findall(svg)]
+    paths = []   # (match text, d, [ (x1,y1,x2,y2) ])
+    for m in _WIRE.finditer(svg):
+        if 'stroke-dasharray' in svg[m.end():svg.index('/>', m.end())]:
+            continue   # dashed guides are not wires
+        sg = _segs(m.group(1))
+        if not sg:
+            continue
+        lines, px, py = [], None, None
+        for k, X, Y in sg:
+            if k == 'L':
+                lines.append((px, py, X, Y))
+            px, py = X, Y
+        paths.append((m.group(0), lines))
+    verts = [(pi, si, x1, min(y1, y2), max(y1, y2)) for pi, (_, ls) in enumerate(paths)
+             for si, (x1, y1, x2, y2) in enumerate(ls) if x1 == x2 and y1 != y2]
+    out = svg
+    for pi, (tag, ls) in enumerate(paths):
+        new, changed = [], False
+        for si, (x1, y1, x2, y2) in enumerate(ls):
+            if new == [] or (new and (new[-1][0], new[-1][1]) != (x1, y1)):
+                new.append((x1, y1, 'M'))
+            if y1 == y2 and x1 != x2:
+                lo, hi = min(x1, x2), max(x1, x2)
+                xs = []
+                for pj, sj, vx, va, vb in verts:
+                    if pj == pi and abs(sj - si) <= 1:
+                        continue
+                    if lo + HOP_R + 2 <= vx <= hi - HOP_R - 2 and va + 3 < y1 < vb - 3:
+                        if any(abs(dx - vx) < 6 and abs(dy - y1) < 6 for dx, dy in dots):
+                            continue
+                        if all(abs(vx - o) > 2 * HOP_R + 2 for o in xs):
+                            xs.append(vx)
+                sgn = 1 if x2 > x1 else -1
+                for vx in sorted(xs, key=lambda v: sgn * v):
+                    new.append((vx - sgn * HOP_R, y1, 'L'))
+                    new.append((vx + sgn * HOP_R, y1, 'A' + ('1' if sgn > 0 else '0')))
+                    changed = True
+                    HOP_LOG.append((vx, y1))
+            new.append((x2, y2, 'L'))
+        if not changed:
+            continue
+        d, cx, cy = '', None, None
+        for X, Y, k in new:
+            if k == 'M':
+                d += f'M{X:g} {Y:g}'
+            elif k.startswith('A'):
+                d += f'A{HOP_R} {HOP_R} 0 0 {k[1]} {X:g} {Y:g}'
+            elif Y == cy:
+                d += f'H{X:g}'
+            elif X == cx:
+                d += f'V{Y:g}'
+            else:
+                d += f'L{X:g} {Y:g}'
+            cx, cy = X, Y
+        old_d = _WIRE.match(tag).group(1)
+        out = out.replace(tag, tag.replace(f'd="{old_d}"', f'd="{d}"'), 1)
+    return out
+
+
+def hop(svg):
+    """Where a horizontal wire crosses a vertical one with no junction dot, the horizontal hops over it.
+    Each <g transform> group is its own coordinate system, handled on its own."""
+    store = []
+    while True:
+        m = _GRP.search(svg)
+        if not m:
+            break
+        g = m.group(0)
+        head = g[:g.index('>') + 1]
+        store.append(head + _hop_flat(g[len(head):-4]) + '</g>')
+        svg = svg[:m.start()] + f'\x00{len(store) - 1}\x00' + svg[m.end():]
+    svg = _hop_flat(svg)
+    while '\x00' in svg:
+        svg = re.sub('\x00(\\d+)\x00', lambda k: store[int(k.group(1))], svg)
+    return svg
 
 
 def dot(x, y, color=DIM, r=5):
@@ -320,7 +438,7 @@ def page(title, chips_line, sub, body, notes, W=1920, H=1080, notes_x=1340, back
         frag, y = para(notes_x, y, t, width=int((W - 60 - notes_x) / 11.2))
         s.append(frag); y += 14
     s.append('</svg>')
-    return add_mnemonics(''.join(s)), y
+    return add_mnemonics(hop(''.join(s))), y
 
 
 def num(x, y, n, color=PINK):

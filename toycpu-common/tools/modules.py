@@ -130,14 +130,14 @@ def mux_module(title, chips, sub, a_from, b_from, s_num, s_when, out_to, bits, c
     b.append(arrow_in(60, 270, 296, f'A: {a_from}') + wmark(270, 270, bits, side='down'))
     b.append(arrow_in(60, 350, 296, f'B: {b_from}') + wmark(270, 350, bits, side='down'))
     b.append(glink('mux', box(300, 230, 240, 160, title.split(' (')[0], chip_note, TEAL, tsize=22)))
-    b.append(wire('M420 450V394', PINK, arrow=True) + num(420, 466, s_num) + mono(442, 472, f'S: {s_when}', 19, PINK))
+    b.append(wire('M420 450V394', PINK, arrow=True) + num(420, 466, s_num) + mono(442, 472, f'select: {s_when}', 19, PINK))
     b.append(wire('M540 310H700', DIM, arrow=True) + mono(552, 300, 'Y', 19, DIM) + wmark(620, 310, bits) + mono(712, 316, out_to, 19, DIM))
     # one bit
     b.append(text(60, 560, 'One bit, inside a 74x157', 26, INK, HEAD, weight=700))
     b.append(chip(80, 590, 1060, 400, '74x157', f'(one of its 4 bits; S and {ov("G")} are shared)'))
     b.append(wire('M40 680H330') + mono(40, 670, 'A i', 18, TXT))
     b.append(wire('M40 880H330') + mono(40, 870, 'B i', 18, TXT))
-    b.append(wire('M40 950H140', PINK) + num(30, 950, s_num) + mono(50, 940, ' S', 18, PINK))
+    b.append(wire('M40 950H140', PINK) + num(30, 950, s_num) + mono(50, 940, 'select', 18, PINK))
     n, i_, o_ = g_not(160, 780, PINK); b.append(n)
     b.append(wire('M140 950V780H160', PINK) + dot(140, 950, PINK))
     b.append(mono(o_[0] + 4, 770, 'S̄', 18, PINK))
@@ -222,7 +222,7 @@ def reg_module(name, d_from, e_num, e_when, q_to, extra_out=''):
     b.append(text(60, 200, 'The module', 26, INK, HEAD, weight=700))
     b.append(arrow_in(60, 300, 296, f'D: {d_from}') + wmark(270, 300, 8, side='down'))
     b.append(box(300, 240, 240, 120, '74x377', '8 flip-flops', AMB))
-    b.append(wire('M380 178V236', PINK, arrow=True) + num(380, 196, e_num) + text(402, 202, ov('E') + f': {e_when}', 19, PINK, MONO))
+    b.append(wire('M380 178V236', PINK, arrow=True) + num(380, 196, e_num) + text(402, 202, 'load (' + ov('E') + f'): {e_when}', 19, PINK, MONO))
     b.append(wire('M470 420V364', BLUE, arrow=True) + mono(482, 432, 'clk', 19, BLUE, weight=700))
     b.append(wire('M540 300H660', DIM, arrow=True) + mono(552, 290, 'Q', 19, DIM) + wmark(610, 300, 8))
     for i, t in enumerate(q_to):
@@ -232,7 +232,7 @@ def reg_module(name, d_from, e_num, e_when, q_to, extra_out=''):
     b.append(chip(80, 530, 1110, 220, '74x377', '(one of its 8 bits)'))
     b.append(wire('M40 590H200') + mono(40, 580, 'D i', 18, TXT))
     mx, i0, i1, sel, mo = mux2(200, 560); b.append(mx)
-    b.append(wire(f'M40 720H{sel[0]}V{sel[1]}', PINK, arrow=True) + num(28, 720, e_num) + text(48, 712, ov('E'), 18, PINK, MONO))
+    b.append(wire(f'M40 720H{sel[0]}V{sel[1]}', PINK, arrow=True) + num(28, 720, e_num) + text(48, 712, 'load (' + ov('E') + ')', 18, PINK, MONO))
     b.append(wire(f'M{mo[0]} {mo[1]}H320') + mono(mo[0] + 8, mo[1] - 8, 'd', 17, DIM))
     m1 = box(320, 570, 200, 90, 'D latch', 'open: clk = 0', TXT, tsize=19); b.append(m1)
     m2 = box(620, 570, 200, 90, 'D latch', 'open: clk = 1', TXT, tsize=19); b.append(m2)
@@ -280,8 +280,8 @@ def pc():
     b.append(text(60, 200, 'The module', 26, INK, HEAD, weight=700))
     b.append(arrow_in(60, 290, 276, 'D: operand n from IR') + wmark(250, 290, 4, side='down'))
     b.append(box(280, 230, 240, 120, '74x161', '4-bit counter', AMB))
-    b.append(wire('M340 178V226', PINK, arrow=True) + num(340, 196, 2) + text(362, 202, ov('LOAD') + ': JMP, JZ if Z', 19, PINK, MONO))
-    b.append(wire('M460 410V354', PINK, arrow=True) + num(460, 426, 3) + mono(482, 432, 'ENP, ENT: FETCH', 19, PINK))
+    b.append(wire('M340 178V226', PINK, arrow=True) + num(340, 196, 2) + text(362, 202, 'load (' + ov('LOAD') + '): JMP, JZ if Z', 19, PINK, MONO))
+    b.append(wire('M460 410V354', PINK, arrow=True) + num(460, 426, 3) + mono(482, 432, 'count (ENP, ENT): FETCH', 19, PINK))
     b.append(wire('M330 410V354', BLUE, arrow=True) + mono(300, 432, 'clk', 19, BLUE, weight=700, anchor='end') )
     b.append(wire('M520 290H640', DIM, arrow=True) + mono(532, 280, 'Q', 19, DIM) + wmark(590, 290, 4) + mono(652, 296, '→ address mux', 19, DIM))
     # all 4 bits
@@ -289,8 +289,8 @@ def pc():
     b.append(chip(80, 500, 1100, 550, '74x161'))
     ys = [600, 720, 840, 960]
     BUS_L, BUS_C = 610, 645
-    b.append(num(28, ys[0], 3) + mono(48, ys[0] - 10, 'count = c0', 16, PINK))
-    b.append(wire(f'M{BUS_L} 532V{ys[-1] - 50}', PINK) + wire(f'M700 532H{BUS_L}', PINK) + num(714, 532, 2) + text(734, 538, ov('LOAD'), 16, PINK, MONO))
+    b.append(num(28, ys[0], 3) + mono(48, ys[0] - 10, 'count (= c0)', 16, PINK))
+    b.append(wire(f'M{BUS_L} 532V{ys[-1] - 50}', PINK) + wire(f'M700 532H{BUS_L}', PINK) + num(714, 532, 2) + text(734, 538, 'load (' + ov('LOAD') + ')', 16, PINK, MONO))
     b.append(wire(f'M{BUS_C} 1040V{ys[0] + 15}', BLUE) + wire(f'M300 1040H{BUS_C}', BLUE) + mono(300, 1032, 'clk', 16, BLUE, weight=700))
     for i, y in enumerate(ys):
         gx, ix, ox = g_xor(390, y); b.append(gx)
@@ -475,7 +475,8 @@ def zero():
         b.append(mono(o[0] + 6, y - 10, f'a{2*k}, a{2*k+1} both 0', 15, DIM))
     ga, ia, oa = g_and(560, 550, 4); b.append(ga)
     for k, o in enumerate(outs):
-        b.append(wire(f'M{o[0]} {o[1]}H{500 - 10 * (k % 2)}V{ia[k][1]}H{ia[k][0]}'.replace(f'H{500 - 10 * (k % 2)}', f'H{460 + 14 * k}')))
+        vx = (515, 495, 495, 515)[k]   # outer pairs turn later, so no two routes cross
+        b.append(wire(f'M{o[0]} {o[1]}H{vx}V{ia[k][1]}H{ia[k][0]}'))
     b.append(wire(f'M{oa[0]} 550H980', DIM, arrow=True) + mono(870, 540, 'Z', 24, INK, weight=700) + mono(990, 556, '→ Control (JZ)', 19, DIM))
     b.append(box(880, 700, 300, 190, None, None, DIM))
     b.append(mono(900, 740, 'NOR(x, y) = 1', 20, INK, weight=700) + mono(900, 768, 'only when x = y = 0', 18, TXT))
@@ -517,13 +518,13 @@ def buttons():
     b.append(box(270, 560, 150, 46, None, None, PINK))
     b.append(mono(345, 590, 'edge → 0 pulse', 16, PINK, 'middle'))
     b.append(wire(f'M345 560V{ui[2][1] + 0}H{ui[2][0]}'.replace(f'V{ui[2][1] + 0}', f'V{ui[2][1]}'), PINK))
-    b.append(wire('M40 640H345V606', PINK) + num(28, 640, 11) + text(48, 632, 'CLK = ' + ov('BTN') + ', D = 0', 16, PINK, MONO))
+    b.append(wire('M40 640H345V606', PINK) + num(28, 640, 11) + text(48, 632, 'BTN (CLK = ' + ov('BTN') + ', D = 0)', 16, PINK, MONO))
     # 74x244 and node
     g, gi, go, ge = g_buf(900, 500, en_low=True); b.append(g)
     b.append(chip(850, 420, 220, 140, '74x244', '', TEAL))
     b.append(wire(f'M{uo[0]} 500H{gi[0][0]}'))
     b.append(wire(f'M{go[0]} 500H1120') + dot(1120, 500))
-    b.append(wire(f'M990 455H{ge[0]}V{ge[1]}', PINK, arrow=True) + num(1004, 455, 11) + text(1024, 462, ov('BTN'), 16, PINK, MONO))
+    b.append(wire(f'M990 455H{ge[0]}V{ge[1]}', PINK, arrow=True) + num(1004, 455, 11) + text(1024, 462, 'BTN (' + ov('BTN') + ')', 16, PINK, MONO))
     b.append(mono(1090, 540, 'memory’s Ō node:', 16, DIM) + mono(1090, 562, 'its 74x04 inverts,', 16, DIM) + mono(1090, 584, 'data bit 0 = b0', 16, DIM))
     b.append(mono(850, 660, 'bits 2–7: inputs tied to +5 V → data bits 2–7 = 0', 15, DIM))
     # timeline
@@ -574,7 +575,7 @@ def display():
     b.append(chip(170, 230, 1080, 400, 'DM9368', '(one per digit)'))
     b.append(wire('M40 300H190') + wmark(150, 300, 4, side='down') + mono(40, 290, 'A bits 0–3', 18, TXT) + mono(40, 360, '(left digit:', 15, DIM) + mono(40, 380, ' bits 4–7)', 15, DIM))
     b.append(box(190, 270, 170, 150, '4 latches', 'D latches', AMB, tsize=20))
-    b.append(wire('M275 480V424', PINK, arrow=True) + num(275, 496, 9) + text(296, 502, ov('LE') + ' = ' + ov('DSP'), 17, PINK, MONO))
+    b.append(wire('M275 480V424', PINK, arrow=True) + num(275, 496, 9) + text(296, 502, 'latch (' + ov('LE') + ' = ' + ov('DSP') + ')', 17, PINK, MONO))
     b.append(wire('M360 345H420', arrow=True) + wmark(390, 345, 4))
     # decode table
     tx, ty = 430, 280
@@ -618,9 +619,9 @@ def clock():
     b.append(chip(330, 240, 760, 640, '555', '', BLUE))
     b.append(mono(470, 278, '+5 V', 18, DIM, 'middle') + wire('M470 284V300'))
     # divider: 3 × 5k from +5V to GND at x 470
-    for k in range(3):
-        r, r0, r1 = resistor(470, 300 + k * 160, label='5 kΩ'); b.append(r)
-        b.append(wire(f'M470 {360 + k * 160}V{460 + k * 160}' if k < 2 else 'M470 780V800'))
+    for k, ry in enumerate((300, 460, 700)):   # the last one sits below TRIG, which crosses a plain wire
+        r, r0, r1 = resistor(470, ry, label='5 kΩ'); b.append(r)
+        b.append(wire(('M470 360V460', 'M470 520V700', 'M470 760V800')[k]))
     b.append(wire('M450 800H490') + wire('M456 808H484') + wire('M463 816H477'))
     b.append(dot(470, 400) + mono(390, 395, '⅔', 22, INK) + dot(470, 560) + mono(390, 555, '⅓', 22, INK))
     c1, p1, m1, o1 = comparator(600, 420); b.append(c1)
@@ -642,8 +643,8 @@ def clock():
     r, a, z = resistor(160, 290, label='R1 1 kΩ'); b.append(r)
     b.append(wire('M160 350V380H300V850H1020V750H1000') + dot(160, 380) + mono(180, 374, 'DIS', 16, DIM))
     r, a, z = resistor(160, 380, label='R2 68 kΩ'); b.append(r)
-    b.append(wire(f'M160 440V460H540V{p1[1]}H{p1[0]}') + dot(160, 460))
-    b.append(wire(f'M160 460V640H600') + dot(160, 640) + mono(180, 454, 'THR', 16, DIM) + mono(180, 634, 'TRIG', 16, DIM))
+    b.append(wire(f'M160 440V450H540V{p1[1]}H{p1[0]}') + dot(160, 450))
+    b.append(wire(f'M160 450V640H600') + dot(160, 640) + mono(180, 444, 'THR', 16, DIM) + mono(180, 634, 'TRIG', 16, DIM))
     b.append(wire('M160 640V700') + wire('M130 700H190') + wire('M130 712H190') + wire('M160 712V760') + mono(200, 712, 'C 10 µF', 16, DIM))
     b.append(wire('M140 760H180') + wire('M148 768H172'))
     b.append(wire('M960 780V820') + wire('M945 820H975'))
@@ -726,22 +727,22 @@ def control():
     b.append(wire(f'M{o[0]} 706H{j[0][0]}') + label_in(j[1][0], j[1][1], 'Z'))
     g, k, q = g_and(480, 734); b.append(g + tag(480, 704, '74x08'))
     b.append(wire(f'M{p[0]} 720H455V{k[0][1]}H{k[0][0]}') + label_in(k[1][0], k[1][1], ov('JMP')))
-    b.append(out_num(q[0], 734, 560, 2, 'PC ' + ov('LOAD')))
+    b.append(out_num(q[0], 734, 560, 2, 'PC load (' + ov('LOAD') + ')'))
     if DEC:
         # ④ CS̄ = NAND(BTN̄, DEC̄): RAM off in BTN and DEC
         g, j, p = g_nand(320, 820); b.append(g + tag(320, 790, '74x00'))
         b.append(label_in(j[0][0], j[0][1], ov('BTN')) + label_in(j[1][0], j[1][1], ov('DEC')))
-        b.append(out_num(p[0], 820, 560, 4, 'RAM ' + ov('CS')))
+        b.append(out_num(p[0], 820, 560, 4, 'RAM chip select (' + ov('CS') + ')'))
     else:
         # ④ CS̄ = NOT BTN̄
         g, i, o = g_not(320, 820); b.append(g + tag(320, 796, '74x04') + label_in(320, 820, ov('BTN')))
-        b.append(out_num(o[0], 820, 560, 4, 'RAM ' + ov('CS')))
+        b.append(out_num(o[0], 820, 560, 4, 'RAM chip select (' + ov('CS') + ')'))
     # ⑤ WE̅ = NAND(STA, clk̅)
     if DEC:
         g, i, o = g_not(240, 906); b.append(g + tag(240, 882, '74x04') + label_in(240, 906, ov('STA')))
         g, j, p = g_nand(380, 920); b.append(g + tag(380, 890, '74x00'))
         b.append(wire(f'M{o[0]} 906H{j[0][0]}') + label_in(j[1][0], j[1][1], ov('clk'), BLUE))
-        b.append(out_num(p[0], 920, 560, 5, 'RAM ' + ov('WE')))
+        b.append(out_num(p[0], 920, 560, 5, 'RAM write (' + ov('WE') + ')'))
         # ⑩ INV = NAND3(SUB̄, DEC̄, 1)
         g, j, p = g_nand(320, 1010, n=3); b.append(g + tag(320, 970, '74x10'))
         b.append(label_in(j[0][0], j[0][1], ov('SUB')) + label_in(j[1][0], j[1][1], ov('DEC')) + label_in(j[2][0], j[2][1], '1'))
@@ -754,7 +755,7 @@ def control():
         g, i, o = g_not(240, 886); b.append(g + tag(240, 862, '74x04') + label_in(240, 886, ov('STA')))
         g, j, p = g_nand(380, 900); b.append(g + tag(380, 870, '74x00'))
         b.append(wire(f'M{o[0]} 886H{j[0][0]}') + label_in(j[1][0], j[1][1], ov('clk'), BLUE))
-        b.append(out_num(p[0], 900, 560, 5, 'RAM ' + ov('WE')))
+        b.append(out_num(p[0], 900, 560, 5, 'RAM write (' + ov('WE') + ')'))
         # ⑩ SUB = NOT SUB̄
         g, i, o = g_not(320, 990); b.append(g + tag(320, 966, '74x04') + label_in(320, 990, ov('SUB')))
         b.append(out_num(o[0], 990, 560, 10, 'SUB'))
@@ -763,7 +764,7 @@ def control():
     if DEC:
         g, j, p = g_nand(X, 720, n=3); b.append(g + tag(X, 680, '74x10'))
         b.append(label_in(j[0][0], j[0][1], ov('ADD')) + label_in(j[1][0], j[1][1], ov('SUB')) + label_in(j[2][0], j[2][1], ov('DEC')))
-        b.append(out_num(p[0], 720, 1040, 7, 'A mux S'))
+        b.append(out_num(p[0], 720, 1040, 7, 'A input mux select'))
         # ⑧ A Ē = AND(NOT ⑦, AND(LDA̅, BTN̅))
         bx = p[0] + 16
         b.append(dot(bx, 720) + wire(f'M{bx} 720V800'))
@@ -772,11 +773,11 @@ def control():
         b.append(label_in(j1[0][0], j1[0][1], ov('LDA')) + label_in(j1[1][0], j1[1][1], ov('BTN')))
         g, j3, p3 = g_and(X + 160, 850); b.append(g + tag(X + 160, 820, '74x08'))
         b.append(wire(f'M{o[0]} 800H{X + 140}V{j3[0][1]}H{j3[0][0]}') + wire(f'M{p1[0]} 900H{X + 140}V{j3[1][1]}H{j3[1][0]}'))
-        b.append(out_num(p3[0], 850, 1080, 8, 'A ' + ov('E')))
+        b.append(out_num(p3[0], 850, 1080, 8, 'A load (' + ov('E') + ')'))
     else:
         g, j, p = g_nand(X, 720); b.append(g + tag(X, 690, '74x00'))
         b.append(label_in(j[0][0], j[0][1], ov('ADD')) + label_in(j[1][0], j[1][1], ov('SUB')))
-        b.append(out_num(p[0], 720, 1000, 7, 'A mux S'))
+        b.append(out_num(p[0], 720, 1000, 7, 'A input mux select'))
         # ⑧ = AND(AND(LDA̅, ADD̅), AND(SUB̅, BTN̅))
         g, j1, p1 = g_and(X, 810); b.append(g + tag(X, 780, '74x08'))
         b.append(label_in(j1[0][0], j1[0][1], ov('LDA')) + label_in(j1[1][0], j1[1][1], ov('ADD')))
@@ -784,14 +785,14 @@ def control():
         b.append(label_in(j2[0][0], j2[0][1], ov('SUB')) + label_in(j2[1][0], j2[1][1], ov('BTN')))
         g, j3, p3 = g_and(X + 110, 850); b.append(g + tag(X + 110, 820, '74x08'))
         b.append(wire(f'M{p1[0]} 810H{X + 85}V{j3[0][1]}H{j3[0][0]}') + wire(f'M{p2[0]} 890H{X + 85}V{j3[1][1]}H{j3[1][0]}'))
-        b.append(out_num(p3[0], 850, 1040, 8, 'A ' + ov('E')))
+        b.append(out_num(p3[0], 850, 1040, 8, 'A load (' + ov('E') + ')'))
     # direct wires
     if DEC:
-        b.append(label_in(X + 30, 1010, ov('DSP')) + out_num(X + 30, 1010, 1040, 9, 'display ' + ov('LE')))
-        b.append(label_in(X + 30, 1090, ov('BTN')) + out_num(X + 30, 1090, 1040, 11, 'B, 74x244'))
+        b.append(label_in(X + 30, 1010, ov('DSP')) + out_num(X + 30, 1010, 1040, 9, 'Display latch (' + ov('LE') + ')'))
+        b.append(label_in(X + 30, 1090, ov('BTN')) + out_num(X + 30, 1090, 1040, 11, 'BTN → B, 74x244'))
     else:
-        b.append(label_in(X + 30, 990, ov('DSP')) + out_num(X + 30, 990, 1000, 9, 'display ' + ov('LE')))
-        b.append(label_in(X + 30, 1040, ov('BTN')) + out_num(X + 30, 1040, 1000, 11, 'B, 74x244'))
+        b.append(label_in(X + 30, 990, ov('DSP')) + out_num(X + 30, 990, 1000, 9, 'Display latch (' + ov('LE') + ')'))
+        b.append(label_in(X + 30, 1040, ov('BTN')) + out_num(X + 30, 1040, 1000, 11, 'BTN → B, 74x244'))
     # the same in Boolean algebra, one line per output
     import re
     def eq(t):
