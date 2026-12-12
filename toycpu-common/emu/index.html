@@ -54,6 +54,10 @@
   table.mem td.lb { color:var(--amb); width:4em; padding-right:0; }
   table.mem td.in { width:6.5em; white-space:pre; }
   table.mem td.cm { color:var(--dim); font-size:13px; white-space:nowrap; }
+  .memwrap { position:relative; padding-left:40px; }
+  svg.jumps { position:absolute; left:0; top:0; width:40px; height:100%; overflow:visible; pointer-events:none; }
+  svg.jumps path { fill:none; stroke:var(--amb); stroke-width:1.5; opacity:.45; }
+  svg.jumps path.now { opacity:1; stroke-width:2.2; }
   .about { font-size:14px; color:#C9D1DE; margin:14px 0 0; line-height:1.5; }
   table.mem tr.pc td { background:#2A3346; }
   table.mem tr.wr td.hx { color:var(--pink); }
@@ -88,7 +92,7 @@
       <h2>Registers</h2>
       <div class="regs" id="regs"></div>
       <h2>Memory</h2>
-      <table class="mem" id="mem"></table>
+      <div class="memwrap"><svg class="jumps" id="jumps"></svg><table class="mem" id="mem"></table></div>
       <p class="about" id="about"></p>
     </div>
   </div>
@@ -212,6 +216,34 @@ function digitSvg(bits) {
   return `<svg viewBox="-4 -2 68 104">${SHAPES.map((d, i) => `<path class="seg${bits >> i & 1 ? ' on' : ''}" d="${d}"/>`).join('')}</svg>`;
 }
 
+// Yellow arrows in the gutter from every JMP and JZ to where it goes.
+// Each gets a lane; jumps whose row ranges overlap get different lanes.
+function drawJumps() {
+  const table = $('mem'), svg = $('jumps');
+  const jumps = [];
+  for (let i = 0; i < 16; i++) {
+    const op = mem[i] >> 4;
+    if ((op === 6 || op === 7) && !variant.data.includes(i)) jumps.push({ from: i, to: mem[i] & 15 });
+  }
+  jumps.sort((p, q) => Math.abs(p.from - p.to) - Math.abs(q.from - q.to));
+  const lanes = [];
+  for (const j of jumps) {
+    const lo = Math.min(j.from, j.to), hi = Math.max(j.from, j.to);
+    let k = 0;
+    while ((lanes[k] || []).some(([l, h]) => lo <= h && l <= hi)) k++;
+    (lanes[k] = lanes[k] || []).push([lo, hi]);
+    j.lane = k;
+  }
+  const y = (i) => table.offsetTop + table.rows[i].offsetTop + table.rows[i].offsetHeight / 2;
+  const R = 38;                                   // right edge of the gutter
+  let out = '<defs><marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8z" style="fill:#F2A93B;stroke:none;opacity:1"/></marker></defs>';
+  for (const j of jumps) {
+    const x = R - 10 - j.lane * 7, y1 = y(j.from) - 3, y2 = y(j.to) + 3;
+    out += `<path class="${j.from === pc && !halted ? 'now' : ''}" d="M${R} ${y1}H${x}V${y2}H${R}" marker-end="url(#ah)"/>`;
+  }
+  svg.innerHTML = out;
+}
+
 function render() {
   const hi = halted ? H : shown === null ? 0 : SEG[shown >> 4];
   const lo = halted ? L : shown === null ? 0 : SEG[shown & 15];
@@ -235,6 +267,7 @@ function render() {
     rows += `<tr class="${i === pc && !halted ? 'pc' : ''}${i === lastWrite ? ' wr' : ''}"><td class="pt">${i === pc && !halted ? '▶' : ''}</td><td class="ad">${HEX(i)}</td><td class="hx">${hex(mem[i])}</td><td class="lb">${lab}</td><td class="in">${ins}</td><td class="cm">${variant.comments[i] ? '; ' + variant.comments[i] : ''}</td></tr>`;
   }
   $('mem').innerHTML = rows;
+  drawJumps();
   $('trace').innerHTML = [HEADER, ...traceLines].join('\n');
 
   $('run').textContent = running ? 'Pause' : 'Run';
