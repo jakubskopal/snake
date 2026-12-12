@@ -289,7 +289,7 @@ def pc():
     b.append(chip(80, 500, 1100, 550, '74x161'))
     ys = [600, 720, 840, 960]
     BUS_L, BUS_C = 610, 645
-    b.append(wire(f'M40 {ys[0]}H380', PINK) + num(28, ys[0], 3) + mono(48, ys[0] - 10, 'count = c0', 16, PINK))
+    b.append(num(28, ys[0], 3) + mono(48, ys[0] - 10, 'count = c0', 16, PINK))
     b.append(wire(f'M{BUS_L} 532V{ys[-1] - 50}', PINK) + wire(f'M700 532H{BUS_L}', PINK) + num(714, 532, 2) + text(734, 538, ov('LOAD'), 16, PINK, MONO))
     b.append(wire(f'M{BUS_C} 1040V{ys[0] + 15}', BLUE) + wire(f'M300 1040H{BUS_C}', BLUE) + mono(300, 1032, 'clk', 16, BLUE, weight=700))
     for i, y in enumerate(ys):
@@ -298,13 +298,14 @@ def pc():
             ga, ia, oa = g_and(240, y); b.append(ga)
             yp = ys[i - 1]
             # c_{i-1}: branch down from the previous carry line
-            b.append(wire(f'M310 {yp}V{y - 40}H215V{ia[0][1]}H{ia[0][0]}') + dot(310, yp))
+            cc = PINK if i == 1 else DIM   # c0 is the count enable itself
+            b.append(wire(f'M310 {yp}V{y - 40}H215V{ia[0][1]}H{ia[0][0]}', cc) + dot(310, yp, cc))
             # Q_{i-1}: from the previous feedback line
             b.append(wire(f'M340 {yp + 56}H205V{ia[1][1]}H{ia[1][0]}') + dot(340, yp + 56))
             b.append(wire(f'M{oa[0]} {y}H{ix[0][0]}'.replace(f'H{ix[0][0]}', f'H370V{ix[0][1]}H{ix[0][0]}')))
             b.append(mono(oa[0] + 2, y - 8, f'c{i}', 15, DIM))
         else:
-            b.append(wire(f'M380 {y}H380V{ix[0][1]}H{ix[0][0]}'.replace('M380', 'M370').replace('H380V', 'H370V'), PINK))
+            b.append(wire(f'M40 {y}H370V{ix[0][1]}H{ix[0][0]}', PINK))
         mx, i0, i1, sel, mo = mux2(530, y - 55, h=110, labels=('D', '+1'), sel_top=True); b.append(mx)
         b.append(wire(f'M{ox[0]} {y}H500V{i1[1]}H{i1[0]}'))
         b.append(wire(f'M480 {i0[1]}H{i0[0]}') + mono(474, i0[1] + 6, f'D{i}', 16, DIM, 'end'))
