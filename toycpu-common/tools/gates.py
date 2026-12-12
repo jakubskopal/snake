@@ -305,7 +305,7 @@ GATES = {
                 sub='Two switches: one passes A while S = 0, the other passes B while S = 1.',
                 notes=['Each switch is a **transmission gate**, an N and a P transistor side by side with opposite gate signals, so it passes 0s and 1s alike. The NOT makes S̄ for the other gates.',
                        'S = 0: the top switch is on and Y = A. S = 1: the bottom one is on and Y = B. Exactly one is on at a time, so the two inputs never fight.',
-                       'This is how a CMOS designer draws it: 6 transistors. The 74x157 datasheet shows the same choice as two ANDs and an OR per bit, **Y = A·S̄ + B·S**, plus an enable.']),
+                       'This is how a CMOS designer draws it: 6 transistors. The 74x157 datasheet shows the same choice as two ANDs and an OR per bit, **Y = A & !S | B & S**, plus an enable.']),
     'buffer': dict(title='Tri-state buffer', chips=[('', '74x244')], c=c_buffer, ins=['OE_', 'A'],
                    combos=[(0, 0), (0, 1), (1, 0), (1, 1)],
                    f=lambda s: {**s, 'A_': 1 - s['A'], 'OE': 1 - s['OE_'], 'Y': s['A'] if s['OE_'] == 0 else 'Z'},

@@ -90,6 +90,11 @@ def _ins(x, y, n, h):
     return [(x, y - h + 8 + i * step) for i in range(n)]
 
 
+def op_sym(x, y, sym):
+    """The C operator a gate computes, written inside its symbol."""
+    return mono(x, y + 5, esc(sym), 16, TXT, 'middle', 700)
+
+
 def g_and(x, y, n=2, neg=False, color=TXT, label=None):
     h = 22 if n <= 2 else 11 * n
     w = 30
@@ -98,8 +103,7 @@ def g_and(x, y, n=2, neg=False, color=TXT, label=None):
     ox = x + w + h
     if neg:
         s += bubble(ox, y, color); ox += 12
-    if label:
-        s += mono(x + 6, y + 6, label, 15, DIM)
+    s += op_sym(x + 24, y, '!&' if neg else '&')
     kind = ('nand' if neg else 'and') + ('4' if n == 4 else '3' if n == 3 else '')
     return glink(kind, s), _ins(x, y, n, h), (ox, y)
 
@@ -118,6 +122,7 @@ def g_or(x, y, n=2, neg=False, xor=False, color=TXT, label=None):
     ox = x + 58
     if neg:
         s += bubble(ox, y, color); ox += 12
+    s += op_sym(x + 28, y, '^' if xor else '!|' if neg else '|')
     ins = [(px + (6 if n <= 2 else 9) - (8 if xor else 0), py) for px, py in _ins(x, y, n, h)]
     # input ends sit on the curved back; extend stubs so wires meet it
     kind = 'xor' if xor else ('nor' if neg else 'or')
@@ -134,7 +139,7 @@ def g_xor(x, y, **k):
 
 def g_not(x, y, color=TXT):
     s = f'<path d="M{x:g} {y - 18:g}L{x + 34:g} {y:g}L{x:g} {y + 18:g}z" fill="{BOX}" stroke="{color}" stroke-width="2.5"/>'
-    s += bubble(x + 34, y, color)
+    s += bubble(x + 34, y, color) + op_sym(x + 11, y, '!')
     return glink('not', s), [(x, y)], (x + 46, y)
 
 

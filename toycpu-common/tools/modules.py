@@ -149,7 +149,7 @@ def mux_module(title, chips, sub, a_from, b_from, s_num, s_when, out_to, bits, c
     go, io, oo = g_or(560, 780); b.append(go)
     b.append(wire(f'M{oa1[0]} {oa1[1]}H520V{io[0][1]}H{io[0][0]}') + wire(f'M{oa2[0]} {oa2[1]}H520V{io[1][1]}H{io[1][0]}'))
     b.append(wire(f'M{oo[0]} 780H760', DIM, arrow=True) + mono(780, 786, 'Y i', 20, INK, weight=700))
-    b.append(mono(oa1[0] + 8, 690, 'A·S̄', 17, DIM) + mono(oa2[0] + 8, 850, 'B·S', 17, DIM))
+    b.append(mono(oa1[0] + 8, 690, 'A &amp; !S', 17, DIM) + mono(oa2[0] + 8, 850, 'B &amp; S', 17, DIM))
     # truth table
     tx = 880
     b.append(box(tx, 660, 220, 150, None, None, DIM))
@@ -163,7 +163,7 @@ def mux_module(title, chips, sub, a_from, b_from, s_num, s_when, out_to, bits, c
 def addrmux():
     body = mux_module('Address mux', None, None, 'PC', 'operand n', 1, 'EXECUTE', '→ memory address', 4, '4 bits')
     notes = ['# How it works',
-             'A multiplexer is a switch made of gates: **Y = A·S̄ + B·S**. When S is 0 the top AND passes A and the bottom one is shut; when S is 1 it is the other way round. The OR joins the two.',
+             'A multiplexer is a switch made of gates: **Y = A & !S | B & S**. When S is 0 the top AND passes A and the bottom one is shut; when S is 1 it is the other way round. The OR joins the two.',
              'Here A is the **PC** and B is the **operand n** from the IR. S is wire ① from Control, which is simply the EXECUTE flip-flop: in FETCH the memory sees the PC, in EXECUTE it sees n.',
              'One 74x157 has four of these bits with a shared S, exactly the 4 address bits we need. Its enable ~G~ is tied to ground, so it is always on.',
              'There is no clock here: the output follows the inputs a few nanoseconds later. Gates compute; only flip-flops and latches remember.']
@@ -177,7 +177,7 @@ def amux():
     else:
         body = mux_module('A input mux', None, None, 'data lines', 'adder', 7, 'ADD or SUB', '→ A register', 8, '8 bits')
     notes = ['# How it works',
-             'The same switch as the address mux, **Y = A·S̄ + B·S**, eight bits wide: two 74x157 chips side by side, each doing 4 bits, with one shared S.',
+             'The same switch as the address mux, **Y = A & !S | B & S**, eight bits wide: two 74x157 chips side by side, each doing 4 bits, with one shared S.',
              *(['A is the **data lines** (a value from memory, or the buttons during BTN). B is the **adder** output. S is wire ⑦ from Control: 1 for ADD, SUB and DEC, 0 otherwise.',
                 'So LDA and BTN put the data lines into A, and ADD, SUB and DEC put the adder’s result there. Which one actually gets stored is decided by A’s own load signal ⑧, not by this mux.']
                if DEC else ['A is the **data lines** (a value from memory, or the buttons during BTN). B is the **adder** output. S is wire ⑦ from Control: 1 for ADD and SUB, 0 otherwise.',
@@ -204,13 +204,11 @@ def latch_inside():
     b.append(wire(f'M{lp["Q"][0]} {lp["Q"][1]}H700', DIM, arrow=True) + mono(710, lp['Q'][1] + 6, 'Q', 20, INK, weight=700))
     b.append(mono(os_[0] + 6, os_[1] - 8, 'S', 16, DIM) + mono(or_[0] + 6, or_[1] - 8, 'R', 16, DIM))
     b.append(mono(lp['Qn'][0] + 8, lp['Qn'][1] + 6, ov('Q'), 16, DIM))
-    eq = [(880, 'S = D · open'), (910, 'R = ' + ov('D') + ' · open'),
-          (948, ov('Q') + ' = ' + ov('S + Q')), (984, 'Q = R + ' + ov('Q'))]
+    eq = [(880, 'S = D &amp; open'), (910, 'R = !D &amp; open'),
+          (948, ov('Q') + ' = !(S | Q)'), (984, 'Q = !(R | ' + ov('Q') + ')')]
     for y, t in eq:
         b.append(mono(800, y, t, 19, TXT))
-    cw = 19 * 0.6   # monospace advance
-    b.append(wire(f'M{800 + 4 * cw:.1f} {984 - 23}H{800 + 9 * cw:.1f}', TXT, w=1.4))   # NOT over R + Q̄
-    b.append(mono(800, 1022, 'Q = D · open + Q · ' + ov('open'), 19, INK, weight=700))
+    b.append(mono(800, 1022, 'Q = D &amp; open | Q &amp; !open', 19, INK, weight=700))
     b.append(mono(800, 1052, 'open = 1: Q = D', 16, DIM) + mono(990, 1052, 'open = 0: Q holds', 16, DIM))
     return ''.join(b)
 
@@ -409,7 +407,7 @@ def adder():
     b.append(wire(f'M120 640V{ix0[0][1]}H{ix0[0][0]}') + wire(f'M120 720V{ix0[1][1]}H{ix0[1][0]}', PINK))
     b.append(mono(ox0[0] + 6, 670, 'b i', 17, DIM))
     b.append(wire('M40 600H330') + mono(40, 590, 'a i', 18, TXT))
-    # p = a ⊕ b ; s = p ⊕ c ; cout = a·b + p·c
+    # p = a ^ b ; s = p ^ c ; cout = a & b | p & c
     gp, ip, op = g_xor(380, 640); b.append(gp)
     b.append(wire(f'M330 600V{ip[0][1]}H{ip[0][0]}') + wire(f'M{ox0[0]} 680H340V{ip[1][1]}H{ip[1][0]}'))
     gs, is_, os_ = g_xor(560, 660); b.append(gs)
@@ -427,7 +425,7 @@ def adder():
     gc, ic, oc = g_or(720, 795); b.append(gc)
     b.append(wire(f'M{oab[0]} {oab[1]}H690V{ic[0][1]}H{ic[0][0]}') + wire(f'M{opc[0]} {opc[1]}H690V{ic[1][1]}H{ic[1][0]}'))
     b.append(wire(f'M{oc[0]} 795H1000', DIM, arrow=True) + mono(1010, 801, 'carry out → bit i+1', 18, INK, weight=700))
-    b.append(mono(400, 620, 'a⊕b', 15, DIM) + mono(610, 750, 'a·b', 15, DIM) + mono(620, 872, '(a⊕b)·c', 15, DIM))
+    b.append(mono(400, 620, 'a ^ b', 15, DIM) + mono(610, 750, 'a &amp; b', 15, DIM) + mono(620, 872, '(a ^ b) &amp; c', 15, DIM))
     # chain strip
     b.append(text(60, 940, 'Eight of them in a chain', 26, INK, HEAD, weight=700))
     x = 60
@@ -442,7 +440,7 @@ def adder():
         b.append(wire('M1210 998H1164', PINK, arrow=True) + mono(1214, 1004, 'SUB', 17, PINK))
     b.append(mono(1060 - 3 * 125 - 12, 1050, '↑ C4 of the first 74x283 feeds C0 of the second', 16, DIM))
     notes = ['# How it works',
-             'A **full adder** adds three bits: a, b and the carry from the bit below. The sum bit is **a ⊕ b ⊕ c** (two XORs), and it carries when at least two inputs are 1: **a·b + (a⊕b)·c**.',
+             'A **full adder** adds three bits: a, b and the carry from the bit below. The sum bit is **a ^ b ^ c** (two XORs, ^ is XOR), and it carries when at least two inputs are 1: **a & b | (a ^ b) & c**.',
              'Eight full adders in a chain add two 8-bit numbers. One 74x283 is four of them; two chips make eight, the first one’s carry out feeding the second one’s carry in. (Inside, the chip computes its carries with faster look-ahead logic, but the result is the same.)',
              *(['**Subtraction** reuses the adder: a − m = a + (inverted m) + 1. For SUB, wire ⑩ INV = 1 makes each 74x86 XOR flip its m bit, and ⑫ carry in = 1 gives the + 1.',
                 '**DEC** sets ⑩ but not ⑫, and the data lines are 0 then: a + 1111 1111 + 0 = a − 1. For ADD both are 0 and the XORs pass m unchanged.',
