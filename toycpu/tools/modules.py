@@ -15,6 +15,97 @@ os.makedirs(OUT, exist_ok=True)
 MODS = {}
 
 
+# The page’s logic as basic C, for the “In C” box in the notes. ~X~ is an overbar.
+CODE = {
+    'memory': r'''
+// addr: from the address mux
+if (!~CS~ && !~WE~) mem[addr] = data;   // STA
+if (!~CS~ && ~WE~)  data = mem[addr];   // read
+// ~CS~ high (BTN): the RAM lets go of the lines
+// the RAM gives !bit, the 74x04 flips it back:
+// data = !(!mem[addr])''',
+    'addrmux': r'''
+addr = execute ? n : pc;
+// the same, bit by bit (S = execute):
+addr[i] = pc[i] & !execute | n[i] & execute;''',
+    'amux': r'''
+a_in = add_or_sub ? sum : data;
+// the same, bit by bit (S = add_or_sub):
+a_in[i] = data[i] & !s | sum[i] & s;''',
+    'ir': r'''
+// at every rising clk edge:
+if (!~E~) ir = data;     // ~E~ = ⑥ = EXECUTE
+// otherwise ir keeps its value
+op = ir >> 4;           // bits 4-7
+n  = ir & 0xF;          // bits 0-3''',
+    'areg': r'''
+// at every rising clk edge:
+if (!~E~) a = a_in;      // ~E~ = ⑧: LDA ADD SUB BTN
+// otherwise a keeps its value''',
+    'pc': r'''
+// at every rising clk edge:
+if (!~LOAD~)           pc = n;        // JMP, JZ
+else if (enp && ent) pc = pc + 1;   // FETCH
+// the +1, bit by bit (c[0] = enp & ent):
+next[i] = pc[i] ^ c[i];
+c[i+1]  = pc[i] & c[i];''',
+    'dff': r'''
+// at every rising clk edge:
+q = d;
+// how: two latches in a row
+if (!clk) master = d;    // open while clk = 0
+if (clk)  q = master;    // open while clk = 1''',
+    'adder': r'''
+sum = a + (sub ? m ^ 0xFF : m) + sub;
+// bit by bit, c[0] = sub:
+b[i]   = m[i] ^ sub;                 // 74x86
+s[i]   = a[i] ^ b[i] ^ c[i];
+c[i+1] = a[i] & b[i] | (a[i] ^ b[i]) & c[i];''',
+    'zero': r'''
+Z = !(a0 | a1) & !(a2 | a3)
+  & !(a4 | a5) & !(a6 | a7);
+// the same as Z = (a == 0)''',
+    'buttons': r'''
+// b0 = RED, b1 = GREEN: one 74x74 half each
+if (!~PRE~) b0 = 1;      // pressed: set at once
+if (!~CLR~) b0 = 0;      // reset
+// when ~BTN~ rises (end of BTN): b0 = D = 0
+// during BTN the 74x244 puts b on the lines:
+data = b;               // 0, 1, 2 or 3''',
+    'display': r'''
+if (!~LE~) d = a;        // ~LE~ = ⑨ = ~DSP~
+// otherwise the latches hold d
+right = font[d & 0xF];  // segments a-g
+left  = font[d >> 4];   // font: the table''',
+    'clock': r'''
+// the SR latch inside the 555:
+if (v < VCC / 3)     out = 1;   // charge
+if (v > 2 * VCC / 3) out = 0;   // drain
+// out flips about once a second''',
+    'control': r'''
+// at every rising clk edge:
+ex = !ex;                // EXECUTE, FETCH, ...
+// the wires, as 1 = on (most are active low):
+addr_sel = ex;                            // ①
+pc_load  = ex && (op==JMP || op==JZ && Z); // ②
+pc_count = !ex;                           // ③
+ram_off  = ex && op==BTN;                 // ④
+ram_we   = ex && op==STA && !clk;         // ⑤
+ir_load  = !ex;                           // ⑥
+a_sel    = ex && (op==ADD || op==SUB);    // ⑦
+a_load   = ex && (op==LDA || op==ADD
+                  || op==SUB || op==BTN); // ⑧
+dsp      = ex && op==DSP;                 // ⑨
+sub      = ex && op==SUB;                 // ⑩
+btn      = ex && op==BTN;                 // ⑪
+if (ex && op==HLT) halted = 1;   // clk stops''',
+}
+
+
+def incode(name):
+    return ['# In C', '```' + CODE[name]]
+
+
 def module(fn):
     MODS[fn.__name__] = fn
     return fn
@@ -109,6 +200,7 @@ def memory():
         'The 74x189 gives the bit back **inverted** (~O~), so a 74x04 inverter turns it right way round onto the data lines. Two chips side by side make 8 bits: same address, ~CS~ and ~WE~, bits 0–3 and 4–7.',
         'During BTN, ~CS~ goes high: the buffers let go of ~O~ (high impedance) and the 74x244 drives that node instead, so the buttons reach the data lines through the same inverters.',
     ]
+    notes = notes + incode('memory')
     return page('Memory', [('2 × ', '74x189'), ' + ', ('2 × ', '74x04')],
                 'Sixteen 8-bit cells you can write and read back, addressed by 4 bits.', ''.join(b), notes)
 
@@ -157,6 +249,7 @@ def addrmux():
              'Here A is the **PC** and B is the **operand n** from the IR. S is wire ① from Control, which is simply the EXECUTE flip-flop: in FETCH the memory sees the PC, in EXECUTE it sees n.',
              'One 74x157 has four of these bits with a shared S, exactly the 4 address bits we need. Its enable ~G~ is tied to ground, so it is always on.',
              'There is no clock here: the output follows the inputs a few nanoseconds later. Gates compute; only flip-flops and latches remember.']
+    notes = notes + incode('addrmux')
     return page('Address mux', [('', '74x157')], 'Picks where the memory address comes from: the PC or the operand.', body, notes)
 
 
@@ -168,6 +261,7 @@ def amux():
              'A is the **data lines** (a value from memory, or the buttons during BTN). B is the **adder** output. S is wire ⑦ from Control: 1 for ADD and SUB, 0 otherwise.',
                 'So LDA and BTN put the data lines into A, and ADD and SUB put the sum there. Which one actually gets stored is decided by A’s own load signal ⑧, not by this mux.',
              'Both 74x157 enables ~G~ are tied to ground.']
+    notes = notes + incode('amux')
     return page('A input mux', [('2 × ', '74x157')], 'Picks what register A will load: the data lines or the adder.', body, notes)
 
 
@@ -243,6 +337,7 @@ def ir():
     body = reg_module('IR', 'data lines', 6, 'EXECUTE', ['bits 4–7: opcode → Control', 'bits 0–3: n → PC, address mux'])
     notes = ['# How it works'] + REG_NOTES + [
         'For the IR, ~E~ is wire ⑥: the EXECUTE flip-flop itself. It is low in FETCH, so at the end of FETCH the IR loads the instruction; in EXECUTE it holds it.']
+    notes = notes + incode('ir')
     return page('IR: instruction register', [('', '74x377')], 'Holds the instruction being executed: its opcode and its operand n.', body, notes)
 
 
@@ -251,6 +346,7 @@ def areg():
     body = reg_module('A', 'A input mux', 8, 'LDA, ADD, SUB or BTN', ['→ adder', '→ memory (write data)', '→ display', '→ A = 0 ?'])
     notes = ['# How it works'] + REG_NOTES + [
         'For A, ~E~ is wire ⑧ from Control: low during LDA, ADD, SUB and BTN. At the end of those instructions A stores whatever the A input mux shows; for every other instruction A keeps its value.']
+    notes = notes + incode('areg')
     return page('A: the accumulator', [('', '74x377')], 'The one register the program works with.', body, notes)
 
 
@@ -303,6 +399,7 @@ def pc():
              'So in FETCH (③ = 1) the PC steps to the next instruction; in EXECUTE it holds, unless JMP, or JZ with Z = 1, pulls ~LOAD~ low and it jumps.',
              '**ENP and ENT** are the chip’s two count enables: it counts only when both are 1. Two, so 74x161s can be chained into a wider counter: ENT also gates the carry out (RCO), which feeds the next chip’s ENT. One chip is enough for our 4-bit PC, so both are tied to FETCH ③.',
              'The real chip builds this from J-K flip-flops and a few more gates (it also has ~CLR~ for reset), but it computes the same thing.']
+    notes = notes + incode('pc')
     return page('PC: program counter', [('', '74x161')], 'Holds the address of the next instruction, and counts.', ''.join(b), notes)
 
 
@@ -359,6 +456,7 @@ def dff_page():
              'It is two **D latches** in a row. While clk is 0 the first (master) is open and follows D, and the second (slave) is closed and holds Q. When clk rises, the master closes on the value D had at that instant and the slave opens and passes it to Q. So Q changes once per tick, never in between.',
              'Each latch is an **SR latch**, two NOR gates feeding each other, with two AND gates that let D through only while the latch is open. Click a gate to see its transistors.',
              'Real chips differ in detail: the 74x74 is built from NAND gates, and the 74x161 uses J-K flip-flops. They all behave like this one.']
+    notes = notes + incode('dff')
     return page('D flip-flop', [('', '74x74'), ' · also inside ', ('', '74x161'), ', ', ('', '74x377')],
                 'Stores one bit, and changes it only when the clock rises.', ''.join(b), notes)
 
@@ -419,6 +517,7 @@ def adder():
              'Eight full adders in a chain add two 8-bit numbers. One 74x283 is four of them; two chips make eight, the first one’s carry out feeding the second one’s carry in. (Inside, the chip computes its carries with faster look-ahead logic, but the result is the same.)',
              '**Subtraction** reuses the adder: a − m = a + (inverted m) + 1. With wire ⑩ SUB = 1, each 74x86 XOR flips its m bit, and SUB also goes into the first carry in, giving the + 1. With SUB = 0 the XORs pass m unchanged and it adds.',
                 'There is no clock: the sum is always there, a few tens of nanoseconds after a or m change. Only ADD and SUB let A store it.']
+    notes = notes + incode('adder')
     return page('Adder', [('2 × ', '74x283'), ' + ', ('2 × ', '74x86')], 'Always computing a + m, or a − m when SUB is on.', ''.join(b), notes)
 
 
@@ -446,15 +545,13 @@ def zero():
     b.append(box(880, 700, 300, 190, None, None, DIM))
     b.append(mono(900, 740, 'NOR(x, y) = 1', 20, INK, weight=700) + mono(900, 768, 'only when x = y = 0', 18, TXT))
     b.append(mono(900, 820, 'AND(4 inputs) = 1', 20, INK, weight=700) + mono(900, 848, 'only when all are 1', 18, TXT))
-    b.append(mono(60, 1010, 'In C:', 18, DIM)
-             + mono(60, 1042, 'Z = !(a0 | a1) &amp; !(a2 | a3) &amp; !(a4 | a5) &amp; !(a6 | a7);', 21, INK, weight=700)
-             + mono(790, 1042, '// the same as Z = (a == 0)', 18, DIM))
     notes = ['# How it works',
              'Z must be 1 exactly when all eight bits of A are 0.',
              'A **NOR** gate gives 1 only when both its inputs are 0. One 74x02 has four of them, so each checks a pair of bits: a0 and a1, a2 and a3, and so on.',
              'A **4-input AND** gives 1 only when all four NORs say “both zero”. That is Z.',
              'Control uses Z for JZ: wire ② loads the PC only when the instruction is JZ and Z = 1.',
              'No clock: Z follows A continuously. The 74x21 has a second 4-input AND gate that stays unused.']
+    notes = notes + incode('zero')
     return page('A = 0 ? (zero detector)', [('', '74x02'), ' + ', ('', '74x21')], 'One wire that says whether A is zero.', ''.join(b), notes)
 
 
@@ -516,6 +613,7 @@ def buttons():
              'A button still held keeps ~PRE~ low, which wins, so it stays set and reads again next time.',
              '~CLR~ is the chip’s own clear pin. It is wired to ~reset~, the same line that clears the two flip-flops in Control, so reset starts with no press remembered.',
              'During BTN the **74x244** drives ~Q~ onto the memory’s ~O~ node while the RAM lets go of it (~CS~ high). The memory’s 74x04 inverts it, so the data lines carry GREEN in bit 1, RED in bit 0 and zeros above: BTN reads 01 for RED, 02 for GREEN.']
+    notes = notes + incode('buttons')
     return page('B · buttons', [('', '74x74'), ' + ', ('', '74x244')], 'Two latches that remember a button press until BTN reads it.', ''.join(b), notes)
 
 
@@ -577,6 +675,7 @@ def display():
              'The **decoder** turns 4 bits into 7 segment on/off lines. It is just this table built from gates: for example segment **a** is off only for 1, 4, b and d.',
              'The outputs drive the LED segments with a set current, so no resistors are needed. Two chips, two digits: bits 0–3 on the right, bits 4–7 on the left.',
              'Wiring: common-cathode digits; ~RBI~ is tied high so a leading 0 is shown, as in 05.']
+    notes = notes + incode('display')
     return page('Display', [('2 × ', 'DM9368')], 'Two hex digits that show A when the program says DSP.', ''.join(b), notes)
 
 
@@ -629,6 +728,7 @@ def clock():
              'While OUT is high, the capacitor **charges** through R1 and R2. When it reaches ⅔, the latch resets, the discharge switch closes, and it **drains** through R2 until it falls to ⅓. Then again, for ever.',
              'Tick rate ≈ 1.44 / ((R1 + 2·R2)·C) ≈ **1 Hz** with these parts: slow enough to watch the display. A smaller C makes it faster.',
              'In Control, one NAND gate combines OUT with the halt flip-flop: after HLT the clock stops.']
+    notes = notes + incode('clock')
     return page('Clock', [('', '555')], 'A timer chip wired as an oscillator: the heartbeat.', ''.join(b), notes)
 
 
@@ -747,6 +847,7 @@ def control():
              '**Gates.** The decoder outputs are active low, so “ADD or SUB” is a NAND of ~ADD~ and ~SUB~, and “none of LDA, ADD, SUB, BTN” is an AND of all four.',
              '⑤ ~WE~ is low only while clk is low in a STA tick, so the address is steady before the RAM writes.',
              'Used: 4 NAND, 4 AND, 5 of the 6 NOT gates.']
+    notes = notes + incode('control')
     return page('Control', [('', '74x74'), ' + ', ('', '74x154'), ' + ', ('', '74x00'), ' + ', ('', '74x08'), ' + ', ('', '74x04')],
                 'Two flip-flops, a decoder and a handful of gates: the CPU’s conductor.', ''.join(b), notes, H=H)
 

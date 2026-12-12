@@ -430,6 +430,31 @@ def page(title, chips_line, sub, body, notes, W=1920, H=1080, notes_x=1340, back
     s.append(body)
     y = 200
     for t in notes:
+        if t.startswith('```'):  # a code block: monospace lines, spaces kept, ~X~ is an overbar
+            lines = t[3:].strip('\n').split('\n')
+            # trailing // comments line up in one column (lines too long for it keep two spaces)
+            plain = lambda u: len(u.replace('~', ''))
+            parts = [ln.partition('//') for ln in lines]
+            col = max([plain(c.rstrip()) for c, sep, _ in parts if sep and c.strip()] or [0]) + 2
+            lines = [ln if not (sep and c.strip()) else
+                     c.rstrip() + ' ' * ((col - plain(c.rstrip())) if col + plain(sep + com) <= 50 else 2) + sep + com
+                     for ln, (c, sep, com) in zip(lines, parts)]
+            s.append(f'<rect x="{notes_x - 14}" y="{y - 26}" width="{W - 60 - notes_x + 28}" height="{len(lines) * 25 + 22}" rx="8" fill="{BOX}" stroke="#2A3244" stroke-width="2"/>')
+            CH = 16 * 0.6   # monospace advance: every piece is placed at its column, so nothing drifts
+            for i, ln in enumerate(lines):
+                code, sep, com = ln.partition('//')
+                pieces, col = [], 0
+                for part, colour in ((code, None), (sep + com, DIM)):
+                    for k, seg in enumerate(part.split('~')):
+                        attrs = (' text-decoration="overline"' if k % 2 else '') + (f' fill="{colour}"' if colour else '')
+                        for word in re.split(r'( +)', seg):   # each word at its own column: runs of spaces can render wider
+                            if word.strip():
+                                t = re.sub(r'\b(74x\d+|DM9368)\b', lambda m: m.group(1) + WJ, word)   # no mnemonics added in code
+                                pieces.append(f'<tspan x="{notes_x + col * CH:g}"{attrs}>{esc(t)}</tspan>')
+                            col += len(word)
+                s.append(f'<text y="{y + i * 25:g}" font-family="{MONO}" font-size="16" fill="{INK}" xml:space="preserve" style="white-space:pre">{"".join(pieces)}</text>')
+            y += len(lines) * 25 + 24
+            continue
         if t.startswith('#'):
             s.append(text(notes_x, y, esc(t[1:].strip()), 26, INK, HEAD, weight=700)); y += 40
             continue
