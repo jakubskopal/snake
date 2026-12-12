@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Toy CPU emulator</title>
+<!-- The emulator from the "whole CPU in TypeScript" slide, in the browser:
+     slowed down, with real buttons, a display, reset, pause and step.
+     One plain HTML file, no build step: open it straight from disk, or as
+     /toycpu-emu/ on the site. Both CPU variants: ?dec (default) or ?data1. -->
+<style>
+  :root { --bg:#F4F1EA; --ink:#12161F; --txt:#3A4150; --dim:#8A93A3; --amb:#F2A93B; --teal:#4FB3A9; --pink:#E879A6; --panel:#12161F; --mono:'JetBrains Mono','Courier New',monospace; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--txt); font:16px/1.45 Inter,Arial,sans-serif; }
+  main { max-width:1080px; margin:0 auto; padding:32px 24px 48px; }
+  .eyebrow { font:13px var(--mono); letter-spacing:.08em; text-transform:uppercase; color:#9A5A00; }
+  .eyebrow a { color:#9A5A00; }
+  h1 { font:700 34px 'Space Grotesk',Arial,sans-serif; color:var(--ink); margin:6px 0 20px; }
+  .grid { display:grid; grid-template-columns: 1fr 1fr; gap:20px; }
+  @media (max-width:820px) { .grid { grid-template-columns:1fr; } }
+  .card { background:var(--panel); color:#E8E4DA; border-radius:14px; padding:20px 22px; }
+  .card h2 { font:600 12px var(--mono); letter-spacing:.08em; text-transform:uppercase; color:var(--dim); margin:0 0 12px; }
+  /* display */
+  .disp { display:flex; gap:14px; justify-content:center; padding:14px 0 6px; }
+  .disp svg { width:92px; height:150px; }
+  .seg { fill:#2A1414; transition: fill .08s; }
+  .seg.on { fill:#FF3B30; filter: drop-shadow(0 0 6px rgba(255,59,48,.7)); }
+  .status { text-align:center; font:14px var(--mono); color:var(--dim); min-height:20px; }
+  .status.halt { color:var(--amb); }
+  /* buttons */
+  .btns { display:flex; gap:28px; justify-content:center; padding:18px 0 4px; }
+  .pb { width:92px; height:92px; border-radius:50%; border:4px solid #3A4458; cursor:pointer; font:700 15px var(--mono); color:#fff; letter-spacing:.05em; transition: box-shadow .1s, filter .1s, transform .05s; }
+  .pb:active { transform: scale(.96); }
+  .pb.red { background:#5A1F1F; } .pb.green { background:#1F4A2A; }
+  .pb.red.lit { background:#FF3B30; box-shadow:0 0 22px 6px rgba(255,59,48,.65); border-color:#FFB3AE; }
+  .pb.green.lit { background:#34C759; box-shadow:0 0 22px 6px rgba(52,199,89,.6); border-color:#B6F2C6; }
+  .hint { text-align:center; font-size:13px; color:var(--dim); margin-top:10px; }
+  /* controls */
+  .ctl { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin:20px 0; }
+  .ctl button { font:600 15px var(--mono); padding:10px 18px; border-radius:10px; border:2px solid var(--ink); background:#fff; color:var(--ink); cursor:pointer; }
+  .ctl button.primary { background:var(--ink); color:var(--bg); }
+  .ctl button:disabled { opacity:.35; cursor:default; }
+  .ctl label { font:14px var(--mono); margin-left:auto; }
+  .ctl select { font:14px var(--mono); padding:6px; border-radius:8px; }
+  /* registers and memory */
+  .regs { display:flex; gap:22px; font:15px var(--mono); margin-bottom:14px; flex-wrap:wrap; }
+  .regs b { color:var(--amb); font-weight:700; margin-right:6px; }
+  .regs .bin { color:var(--dim); }
+  table.mem { width:100%; border-collapse:collapse; font:14px var(--mono); }
+  table.mem td { padding:2px 8px; }
+  table.mem td.ad { color:var(--dim); width:3.5em; white-space:nowrap; }
+  table.mem td.hx { color:var(--teal); width:3em; }
+  table.mem tr.pc td { background:#2A3346; }
+  table.mem tr.pc td.ad::before { content:'▶ '; color:var(--amb); }
+  table.mem tr.wr td.hx { color:var(--pink); }
+  pre.trace { font:13px/1.5 var(--mono); margin:0; white-space:pre; color:#C9D1DE; min-height:12em; }
+  pre.trace .out { color:var(--teal); }
+  pre.trace .ev { color:var(--pink); }
+  footer { margin-top:24px; font-size:14px; color:var(--dim); }
+  code { font-family:var(--mono); }
+</style>
+</head>
+<body>
+<main>
+  <div class="eyebrow">Toy CPU · countdown.hex · <span id="vname"></span> · <a id="other" href="#"></a> · <a id="slides" href="#">← slides</a></div>
+  <h1>The emulator, slowed down, with buttons</h1>
+
+  <div class="grid">
+    <div class="card">
+      <h2>Display</h2>
+      <div class="disp" id="disp"></div>
+      <div class="status" id="status"></div>
+      <h2 style="margin-top:22px">Buttons: register b</h2>
+      <div class="btns">
+        <button class="pb red" id="red" title="Sets bit 0 of b">RED</button>
+        <button class="pb green" id="green" title="Sets bit 1 of b">GREEN</button>
+      </div>
+      <div class="hint">A press sets its latch in b and the button stays lit until BTN reads and clears it.<br>RED pauses the count, GREEN resumes it.</div>
+    </div>
+
+    <div class="card">
+      <h2>Registers</h2>
+      <div class="regs" id="regs"></div>
+      <h2>Memory</h2>
+      <table class="mem" id="mem"></table>
+    </div>
+  </div>
+
+  <div class="ctl">
+    <button class="primary" id="run">Pause</button>
+    <button id="step">Step</button>
+    <button id="reset">Reset</button>
+    <label>speed
+      <select id="speed">
+        <option value="0.5">0.5 instr/s</option>
+        <option value="1">1 instr/s</option>
+        <option value="2" selected>2 instr/s</option>
+        <option value="5">5 instr/s</option>
+        <option value="20">20 instr/s</option>
+        <option value="200">200 instr/s</option>
+      </select>
+    </label>
+  </div>
+
+  <div class="card">
+    <h2>Trace: address, machine code, instruction, A after it</h2>
+    <pre class="trace" id="trace"></pre>
+  </div>
+
+  <footer>The same fetch, decode and execute loop as <code>emu.ts</code> on the slide, run one instruction per timer tick instead of a <code>for (;;)</code>. HLT cannot call <code>process.exit()</code> in a page: it shows <b>HL</b> and stops the loop; Reset starts over.</footer>
+</main>
+
+<script>
+// The two variants differ only in the program in memory and in opcode 9.
+const VARIANTS = {
+  dec:   { name: 'with DEC', dec: true, slides: '../toycpu/deck/#8',
+           program: [0x1F,0x80,0x7E,0x90,0x4F,0x50,0x90,0x79, 0x60,0x50,0x90,0x90,0x70,0x69,0x00,0xFF] },
+  data1: { name: 'without DEC', dec: false, slides: '../toycpu-data1/deck/#8',   // F holds 01, which also runs as HLT
+           program: [0x1E,0x80,0x7F,0x3F,0x4E,0x50,0x3F,0x79, 0x60,0x50,0x3F,0x3F,0x70,0x69,0xFF,0x01] },
+};
+const key = location.search.includes('data1') ? 'data1' : 'dec';
+const variant = VARIANTS[key], program = variant.program;
+
+// ---- the CPU: the same state and switch as emu.ts ----
+let mem, pc, a, b, halted, shown, lastWrite;
+const hex = (v) => v.toString(16).toUpperCase().padStart(2, '0');
+const HEX = (v) => v.toString(16).toUpperCase();
+
+function reset() {
+  mem = Uint8Array.from(program);
+  pc = 0; a = 0; b = 0;
+  halted = false; shown = null; lastWrite = -1;
+  traceLines = [];
+  render();
+}
+
+// One instruction. Returns a trace line.
+function step() {
+  if (halted) return;
+  const at = pc;
+  const ir = mem[pc];                 // fetch
+  pc = (pc + 1) & 0xF;
+  const op = ir >> 4, n = ir & 0xF;   // decode
+  let note = '';
+  lastWrite = -1;
+  switch (op) {                       // execute
+    case 0x0: halted = true; note = 'stop'; break;              // HLT: no process.exit() here
+    case 0x1: a = mem[n]; break;                                // LDA [n]
+    case 0x2: a = (a + mem[n]) & 0xFF; break;                   // ADD [n]
+    case 0x3: a = (a - mem[n]) & 0xFF; break;                   // SUB [n]
+    case 0x4: mem[n] = a; lastWrite = n; break;                 // STA [n]
+    case 0x5: a = b; b = 0; note = '<- buttons'; break;         // BTN: read, clear
+    case 0x6: pc = n; break;                                    // JMP n
+    case 0x7: if (a === 0) pc = n; break;                       // JZ  n
+    case 0x8: shown = a; note = '-> display'; break;            // DSP
+    case 0x9: if (variant.dec) a = (a - 1) & 0xFF; break;       // DEC (spare without it)
+  }
+  addTrace(`${HEX(at).padStart(4)}: ${hex(ir)}  ${dis(ir).padEnd(9)} A=${String(a).padStart(3)}` + (note ? `   <span class="${op === 8 || op === 0 ? 'out' : 'ev'}">${note}</span>` : ''));
+  render();
+}
+
+function dis(ir) {
+  const op = ir >> 4, n = HEX(ir & 0xF);
+  return ['HLT', `LDA [${n}]`, `ADD [${n}]`, `SUB [${n}]`, `STA [${n}]`, 'BTN', `JMP ${n}`, `JZ  ${n}`, 'DSP',
+          variant.dec ? 'DEC' : '(spare)'][op] ?? '(spare)';
+}
+
+// ---- the clock ----
+let running = true, timer = null;
+function tick() { step(); if (halted) setRunning(false); }
+function setRunning(on) {
+  running = on && !halted;
+  clearInterval(timer); timer = null;
+  if (running) timer = setInterval(tick, 1000 / Number($('speed').value));
+  render();
+}
+
+// ---- the page ----
+const $ = (id) => document.getElementById(id);
+let traceLines = [];
+function addTrace(line) { traceLines.push(line); if (traceLines.length > 12) traceLines.shift(); }
+
+// Seven segments a..g, the same bit order as hex7seg.v (bit 0 = a).
+const SEG = [0x3F,0x06,0x5B,0x4F,0x66,0x6D,0x7D,0x07,0x7F,0x6F,0x77,0x7C,0x39,0x5E,0x79,0x71];
+const H = 0x76, L = 0x38;
+const SHAPES = [ // a b c d e f g, in a 60x100 box
+  'M12 4h36l-6 8h-24z', 'M50 6l6 6v34l-6 4-6-6v-30z', 'M50 52l6 4v34l-6 6-6-8v-30z',
+  'M12 96h36l-6-8h-24z', 'M10 52l6 4v30l-6 8-6-6v-34z', 'M10 6l6 8v30l-6 6-6-4v-34z', 'M12 50l6-5h24l6 5-6 5h-24z'];
+function digitSvg(bits) {
+  return `<svg viewBox="-4 -2 68 104">${SHAPES.map((d, i) => `<path class="seg${bits >> i & 1 ? ' on' : ''}" d="${d}"/>`).join('')}</svg>`;
+}
+
+function render() {
+  const hi = halted ? H : shown === null ? 0 : SEG[shown >> 4];
+  const lo = halted ? L : shown === null ? 0 : SEG[shown & 15];
+  $('disp').innerHTML = digitSvg(hi) + digitSvg(lo);
+  const st = $('status');
+  st.className = 'status' + (halted ? ' halt' : '');
+  st.textContent = halted ? 'halted: HLT. Reset to start over.' : running ? `running, ${$('speed').value} instructions per second` : 'paused: Step runs one instruction';
+
+  $('red').classList.toggle('lit', !!(b & 1));
+  $('green').classList.toggle('lit', !!(b & 2));
+
+  $('regs').innerHTML =
+    `<span><b>PC</b>${HEX(pc)}</span><span><b>IR</b>${hex(mem[pc])} <span class="bin">${dis(mem[pc])}</span></span>` +
+    `<span><b>A</b>${hex(a)} <span class="bin">${a}</span></span><span><b>B</b>${b.toString(2).padStart(2, '0')}</span>`;
+  // IR shows what will be fetched next, the cell PC points at.
+
+  let rows = '';
+  for (let i = 0; i < 16; i++) {
+    rows += `<tr class="${i === pc && !halted ? 'pc' : ''}${i === lastWrite ? ' wr' : ''}"><td class="ad">${HEX(i)}</td><td class="hx">${hex(mem[i])}</td><td>${dis(mem[i])}</td></tr>`;
+  }
+  $('mem').innerHTML = rows;
+  $('trace').innerHTML = traceLines.join('\n');
+
+  $('run').textContent = running ? 'Pause' : 'Run';
+  $('run').disabled = halted;
+  $('step').disabled = running || halted;
+}
+
+$('vname').textContent = variant.name;
+const otherKey = key === 'dec' ? 'data1' : 'dec';
+$('other').textContent = '⇄ ' + VARIANTS[otherKey].name;
+$('other').href = '?' + otherKey;
+$('slides').href = variant.slides;
+$('red').onclick = () => { b |= 1; render(); };      // a press sets its latch at once
+$('green').onclick = () => { b |= 2; render(); };
+$('run').onclick = () => setRunning(!running);
+$('step').onclick = () => step();
+$('reset').onclick = () => { const was = running || halted; reset(); setRunning(was); };
+$('speed').onchange = () => setRunning(running);
+document.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'SELECT') return;
+  if (e.key === 'r') $('red').click();
+  else if (e.key === 'g') $('green').click();
+  else if (e.key === ' ') { e.preventDefault(); if (!halted) setRunning(!running); }
+  else if (e.key === 's' && !running) step();
+});
+
+reset();
+setRunning(true);
+</script>
+</body>
+</html>

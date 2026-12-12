@@ -90,7 +90,7 @@ DECK   := $(shell find deck -type f)
 TOYDECK := $(shell find -L toycpu/deck -type f)
 TOYDECK_DATA1 := $(shell find -L toycpu-data1/deck -type f)
 
-web: $(WEB)/index.html $(WEB)/snake.img $(WEB)/deck/index.html $(WEB)/toycpu/deck/index.html $(WEB)/toycpu-data1/deck/index.html
+web: $(WEB)/index.html $(WEB)/snake.img $(WEB)/deck/index.html $(WEB)/toycpu/deck/index.html $(WEB)/toycpu-data1/deck/index.html $(WEB)/toycpu-emu/index.html
 
 $(WEB)/index.html: web/index.html | $(BUILD)
 	@mkdir -p $(WEB)
@@ -117,6 +117,11 @@ $(WEB)/toycpu-data1/deck/index.html: $(TOYDECK_DATA1) | $(BUILD)
 	@mkdir -p $(WEB)/toycpu-data1
 	rm -rf $(WEB)/toycpu-data1/deck
 	cp -rL toycpu-data1/deck $(WEB)/toycpu-data1/deck
+
+# The toy CPU emulator page, one file for both variants (?dec, ?data1).
+$(WEB)/toycpu-emu/index.html: toycpu-common/emu/index.html | $(BUILD)
+	@mkdir -p $(WEB)/toycpu-emu
+	cp $< $@
 
 serve: web
 	@echo "open http://localhost:8086/"
