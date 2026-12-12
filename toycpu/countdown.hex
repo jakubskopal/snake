@@ -1,5 +1,5 @@
 // countdown.hex - shows FF FE FD ... 01 00 on the display, then halts.
-// Button 0 pauses the count, button 1 resumes it.
+// RED pauses the count, GREEN resumes it (BTN gives 1 for RED, 2 for GREEN).
 // Hand-assembled: high nibble = opcode, low nibble = operand.
 // Addresses and operands are hex. Loaded into the 16-cell memory with $readmemh.
 @0
@@ -9,12 +9,12 @@
 90  // 3: DEC       A = A - 1
 4F  // 4: STA [F]   count = A
 50  // 5: BTN       A = buttons pressed since the last BTN
-90  // 6: DEC       only button 0 gives 1 - 1 = 0,
+90  // 6: DEC       only RED gives 1 - 1 = 0,
 79  // 7: JZ  9     so pause
 60  // 8: JMP 0     otherwise count on
 50  // 9: BTN       pause: A = buttons
 90  // A: DEC
-90  // B: DEC       only button 1 gives 2 - 1 - 1 = 0,
+90  // B: DEC       only GREEN gives 2 - 1 - 1 = 0,
 70  // C: JZ  0     so resume
 69  // D: JMP 9     otherwise keep waiting
 00  // E: HLT       stop

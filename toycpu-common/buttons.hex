@@ -1,5 +1,5 @@
 // buttons.hex - waits for a button press, shows which buttons, halts.
-// Button 0 shows 01, button 1 shows 02, both at once show 03.
+// RED shows 01, GREEN shows 02, both at once show 03.
 @0
 50  // 0: BTN       A = buttons pressed since the last BTN
 70  // 1: JZ  0     none yet? ask again

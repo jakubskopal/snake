@@ -22,7 +22,7 @@
 module toycpu (
     input  wire       clk,
     input  wire       reset,
-    input  wire [1:0] btn,      // the two buttons, 1 = pressed
+    input  wire [1:0] btn,      // the two buttons, 1 = pressed: bit 0 RED, bit 1 GREEN
     output reg  [7:0] disp,     // the display latch: two hex digits (2 x 9368)
     output wire       disp_we,  // high during a DSP: "disp changes on this clock"
     output reg        halted

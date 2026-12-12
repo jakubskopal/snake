@@ -3,12 +3,13 @@
 //
 //   vvp toycpu_tb.vvp +prog=countdown.hex +expect=FFFEFD...0100   (all 256 values)
 //   vvp toycpu_tb.vvp +prog=add.hex +expect=2A
-//   vvp toycpu_tb.vvp +prog=buttons.hex +press=2 +at=20 +expect=02
-//   vvp toycpu_tb.vvp +prog=countdown.hex +press=1 +at=40 +press2=2 +at2=120 +expect=...
+//   vvp toycpu_tb.vvp +prog=buttons.hex +press=GREEN +at=20 +expect=02
+//   vvp toycpu_tb.vvp +prog=countdown.hex +press=RED +at=40 +press2=GREEN +at2=120 +expect=...
 //
 // +expect is every value DSP sends to the display, in hex, two digits each.
-// +press=M holds the buttons in bit mask M (1, 2 or 3) for a few clock
-// cycles, starting at cycle +at (default 20); +press2 and +at2 a second time.
+// +press=RED, GREEN or BOTH holds that button down for a few clock cycles,
+// starting at cycle +at (default 20); +press2 and +at2 a second time.
+// RED is bit 0 of the buttons (BTN reads 01), GREEN bit 1 (02), both 03.
 // Prints a trace of every instruction, draws the display, and PASS or FAIL.
 
 // Delays: #N waits N units of simulated time before the next statement.
@@ -36,6 +37,15 @@ module toycpu_tb;
     reg [8*600-1:0] expect_s;   // up to 300 values
     reg [7:0] got [0:299];
     integer   ngot = 0, i, cycles = 0, press = 0, at = 20, press2 = 0, at2 = 0;
+    reg [8*8-1:0] press_s, press2_s;
+
+    // Button names: RED is bit 0, GREEN bit 1.
+    function integer mask(input [8*8-1:0] s);
+        mask = s == "RED" ? 1 : s == "GREEN" ? 2 : s == "BOTH" ? 3 : 0;
+    endfunction
+    function [8*9-1:0] bname(input integer m);
+        bname = m == 1 ? "RED" : m == 2 ? "GREEN" : "RED+GREEN";
+    endfunction
     reg [7:0] want;
     reg ok;
 
@@ -57,12 +67,12 @@ module toycpu_tb;
         cycles = cycles + 1;
         if (press != 0 && cycles == at) begin
             btn <= press;
-            $display("  -- button press: %b --", press[1:0]);
+            $display("  -- press: %0s --", bname(press));
         end
         if (press != 0 && cycles == at + 4) btn <= 0;
         if (press2 != 0 && cycles == at2) begin
             btn <= press2;
-            $display("  -- button press: %b --", press2[1:0]);
+            $display("  -- press: %0s --", bname(press2));
         end
         if (press2 != 0 && cycles == at2 + 4) btn <= 0;
     end
@@ -90,9 +100,9 @@ module toycpu_tb;
     initial begin
         if (!$value$plusargs("prog=%s", prog)) prog = "countdown.hex";
         if (!$value$plusargs("expect=%s", expect_s)) expect_s = "";
-        if (!$value$plusargs("press=%d", press)) press = 0;
+        if ($value$plusargs("press=%s", press_s)) press = mask(press_s);
         if (!$value$plusargs("at=%d", at)) at = 20;
-        if (!$value$plusargs("press2=%d", press2)) press2 = 0;
+        if ($value$plusargs("press2=%s", press2_s)) press2 = mask(press2_s);
         if (!$value$plusargs("at2=%d", at2)) at2 = 0;
         $readmemh(prog, cpu.mem);
         $display("program %0s", prog);

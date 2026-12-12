@@ -32,8 +32,8 @@ two share lives in [`../toycpu-common`](../toycpu-common/).
 Here, what makes this variant:
 
 - `toycpu.v`: the CPU in Verilog.
-- `countdown.hex`: counts down from FF to 00 with DEC; button 0 pauses it,
-  button 1 resumes (the example from the slides). E holds HLT, F the count.
+- `countdown.hex`: counts down from FF to 00 with DEC; RED pauses it,
+  GREEN resumes (the example from the slides). E holds HLT, F the count.
 - `emu.ts`: the same CPU as a TypeScript interpreter loop, running the countdown.
 - `deck/`: the slide deck. Slides that are the same in both variants are
   symlinks into `../toycpu-common/deck/slides/`; edit them there.
@@ -62,6 +62,6 @@ button press:
 
 ```sh
 cd toycpu && make toycpu_tb.vvp
-vvp -n toycpu_tb.vvp +prog=mine.hex +expect=2A +press=1 +at=20
-# a second press: +press2=2 +at2=120
+vvp -n toycpu_tb.vvp +prog=mine.hex +expect=2A +press=RED +at=20
+# a second press: +press2=GREEN +at2=120   (RED, GREEN or BOTH)
 ```

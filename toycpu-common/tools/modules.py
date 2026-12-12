@@ -490,13 +490,13 @@ def zero():
 @module
 def buttons():
     b = []
-    b.append(text(60, 200, 'One button, its latch, and the way onto the data lines', 26, INK, HEAD, weight=700))
+    b.append(text(60, 200, 'The RED button, its latch, and the way onto the data lines', 26, INK, HEAD, weight=700))
     # button + pull-up
     b.append(mono(80, 262, '+5 V', 18, DIM))
     r, r0, r1 = resistor(110, 270, label='10 kΩ'); b.append(r)
     b.append(wire('M110 330V380'))
     b.append(dot(110, 380))
-    b.append('<circle cx="110" cy="470" r="22" fill="#1E2534" stroke="#C9D1DE" stroke-width="2.5"/>' + mono(110, 477, '0', 18, INK, 'middle', 700))
+    b.append('<circle cx="110" cy="470" r="22" fill="#1E2534" stroke="#C9D1DE" stroke-width="2.5"/>' + mono(110, 476, 'RED', 14, INK, 'middle', 700))
     b.append(wire('M110 380V448') + wire('M110 492V540') + wire('M90 540H130') + wire('M96 548H124') + wire('M103 556H117'))
     b.append(mono(140, 466, 'press', 16, DIM) + mono(140, 486, '→ 0 V', 16, DIM))
     b.append(wire('M110 380H230') + text(150, 370, ov('PRE'), 18, TXT, MONO))
@@ -505,7 +505,7 @@ def buttons():
     t, ti, to = g_nand(420, 340, 2); b.append(t)
     u, ui, uo = g_nand(420, 500, 3); b.append(u)
     b.append(wire(f'M230 380V{ti[0][1]}H{ti[0][0]}'))
-    b.append(wire(f'M{to[0]} 340H620', AMB) + mono(630, 346, 'Q = b0', 20, AMB, weight=700))
+    b.append(wire(f'M{to[0]} 340H620', AMB) + mono(630, 346, 'Q = b0 (RED)', 20, AMB, weight=700))
     b.append(text(620, 492, ov('Q'), 20, TXT, MONO, weight=700))
     b.append(wire(f'M{to[0] + 20} 340V420L400 440V{ui[0][1]}H{ui[0][0]}') + dot(to[0] + 20, 340))
     b.append(wire(f'M{uo[0] + 30} 500V440L390 420V{ti[1][1]}H{ti[1][0]}') + dot(uo[0] + 30, 500))
@@ -539,10 +539,10 @@ def buttons():
     b.append(mono(430, 1010, 'press: latch sets', 16, DIM, 'middle') + mono(980, 1010, 'BTN ends: A got b, latch clears', 16, DIM, 'middle'))
     notes = ['# How it works',
              'The output stage of the 74x74 is an **SR latch made of NAND gates**. Its inputs are active low: a 0 on ~PRE~ forces Q = 1, a 0 on the other side forces Q = 0, and with both at 1 it holds.',
-             'The button pulls ~PRE~ to 0 while pressed, so **a press sets b0 at once**, no clock needed. A resistor holds ~PRE~ at 1 otherwise. Contact bounce does not matter: setting an already set latch changes nothing.',
+             'RED is bit 0 of B, GREEN bit 1; GREEN has the same circuit in the 74x74’s other half. The button pulls ~PRE~ to 0 while pressed, so **a press sets b0 at once**, no clock needed. A resistor holds ~PRE~ at 1 otherwise. Contact bounce does not matter: setting an already set latch changes nothing.',
              'D is tied to 0 and the clock input is ~BTN~ ⑪. When a BTN instruction ends, ~BTN~ rises, and the flip-flop’s edge circuit (four more NANDs, drawn as a box) pulses the reset side: **b0 clears**. A has already stored b on that same clock tick.',
              'A button still held keeps ~PRE~ low, which wins, so it stays set and reads again next time.',
-             'During BTN the **74x244** drives ~Q~ onto the memory’s ~O~ node while the RAM lets go of it (~CS~ high). The memory’s 74x04 inverts it, so the data lines carry b1 b0 in bits 1 and 0 and zeros above.']
+             'During BTN the **74x244** drives ~Q~ onto the memory’s ~O~ node while the RAM lets go of it (~CS~ high). The memory’s 74x04 inverts it, so the data lines carry GREEN in bit 1, RED in bit 0 and zeros above: BTN reads 01 for RED, 02 for GREEN.']
     return page('B · buttons', [('', '74x74'), ' + ', ('', '74x244')], 'Two latches that remember a button press until BTN reads it.', ''.join(b), notes)
 
 
