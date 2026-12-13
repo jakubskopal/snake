@@ -53,13 +53,13 @@ topics = [{'id': 'datapath-control', 'group': 'Overview', 'title': 'The whole CP
 topics += [{'id': 'modules/board', 'group': 'Overview', 'title': 'The board: 26 chips on one perfboard'},
            {'id': 'modules/board-wires', 'group': 'Overview', 'title': 'The board, with every wire'},
            {'id': 'wiring', 'group': 'Overview', 'title': 'Wiring list: every wire, pin by pin', 'page': 'wiring.html'}]
+topics += [{'id': 'slide/' + sid, 'group': 'Slides', 'title': f'{i + 1}. {slide_title(sid)}', 'n': i + 1}
+           for i, sid in enumerate(deck['order'])]
 topics += [{'id': 'modules/' + m, 'group': grp, 'gc': gc, 'title': svg_title(f'modules/{m}.svg'), 'chips': svg_chips(f'modules/{m}.svg')}
            for grp, gc, ms in (('Parts that remember', '#F2A93B', REMEMBER),
                                ('Parts that compute', '#4FB3A9', COMPUTE)) for m in ms]
 topics += [{'id': 'modules/' + m, 'group': 'Latches and flip-flops', 'title': svg_title(f'modules/{m}.svg'), 'chips': svg_chips(f'modules/{m}.svg')} for m in LATCHES]
 topics += [{'id': 'modules/gates/' + g, 'group': 'Gates, transistor by transistor', 'title': svg_title(f'modules/gates/{g}.svg'), 'chips': svg_chips(f'modules/gates/{g}.svg')} for g in GATES]
-topics += [{'id': 'slide/' + sid, 'group': 'Slides', 'title': f'{i + 1}. {slide_title(sid)}', 'n': i + 1}
-           for i, sid in enumerate(deck['order'])]
 fonts = ''.join(f'<link rel="stylesheet" href="{f["href"]}">' for f in deck['faces'].values())
 
 PAGE = r'''<!DOCTYPE html>
@@ -80,7 +80,12 @@ nav { background: var(--box); border-right: 1px solid var(--line); overflow: aut
 nav h1 { font: 700 19px 'Space Grotesk', Arial, sans-serif; color: var(--ink); margin: 0 16px 10px; }
 nav h1 a { color: inherit; text-decoration: none; }
 #q { width: calc(100% - 32px); margin: 0 16px 8px; padding: 7px 10px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: inherit; }
-nav h2 { font: 600 11px Inter, Arial, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); margin: 16px 16px 4px; }
+nav h2 { font: 600 11px Inter, Arial, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); margin: 4px 0 0; padding: 8px 16px; cursor: pointer; user-select: none; display: flex; align-items: center; gap: 6px; }
+nav h2:hover { background: #20283A; }
+nav h2 .car { display: inline-block; width: 10px; transition: transform .15s; }
+nav h2 .n { margin-left: auto; font-weight: 400; opacity: .7; }
+nav .grp.shut h2 .car { transform: rotate(-90deg); }
+nav .grp.shut .items { display: none; }
 nav a.t { display: block; padding: 5px 16px 5px 20px; color: var(--txt); text-decoration: none; border-left: 3px solid transparent; }
 nav a.t:hover { background: #262E40; color: var(--ink); }
 nav a.t .c { display: block; font: 12px 'JetBrains Mono', 'Courier New', monospace; color: #4FB3A9; margin-top: 1px; }
@@ -136,18 +141,31 @@ const app = $('#app'), stage = $('#stage'), zoomer = $('#zoomer'), frame = $('#s
 let cur = null, svgEl = null, W = 0, H = 0, k = 1, tx = 0, ty = 0, fitK = 1;
 
 // ---- topic list
+let openGroups = new Set(), lastGroup = null;   // only the group being viewed is open, unless toggled
 function buildList(filter) {
   const f = (filter || '').toLowerCase();
-  let h = '', g = null;
+  const groups = [];
   for (const t of TOPICS) {
     const chips = (t.chips || []).join(' · ');
     if (f && !(t.title + ' ' + chips).toLowerCase().includes(f)) continue;
-    if (t.group !== g) { g = t.group; h += t.gc ? `<h2 style="color:${t.gc}">${g}</h2>` : `<h2>${g}</h2>`; }
-    h += `<a class="t" href="#${t.id}" data-id="${t.id}">${t.title.replace(/&/g, '&amp;').replace(/</g, '&lt;')}${chips ? `<span class="c">${chips}</span>` : ''}</a>`;
+    let g = groups[groups.length - 1];
+    if (!g || g.name !== t.group) groups.push(g = { name: t.group, gc: t.gc, items: '' , n: 0 });
+    g.n++;
+    g.items += `<a class="t" href="#${t.id}" data-id="${t.id}">${t.title.replace(/&/g, '&amp;').replace(/</g, '&lt;')}${chips ? `<span class="c">${chips}</span>` : ''}</a>`;
   }
-  $('#list').innerHTML = h;
+  $('#list').innerHTML = groups.map(g => {
+    const shut = !f && !openGroups.has(g.name);
+    return `<div class="grp${shut ? ' shut' : ''}" data-g="${g.name}"><h2${g.gc ? ` style="color:${g.gc}"` : ''}><span class="car">▾</span>${g.name}<span class="n">${g.n}</span></h2><div class="items">${g.items}</div></div>`;
+  }).join('');
   mark();
 }
+$('#list').addEventListener('click', e => {
+  const h = e.target.closest('h2'); if (!h) return;
+  const box = h.parentElement, name = box.dataset.g;
+  box.classList.toggle('shut');
+  if (box.classList.contains('shut')) openGroups.delete(name); else openGroups.add(name);
+  e.stopPropagation();
+});
 function mark() {
   document.querySelectorAll('nav a.t').forEach(a => a.classList.toggle('cur', cur && a.dataset.id === cur.id));
   const c = document.querySelector('nav a.t.cur'); if (c) c.scrollIntoView({ block: 'nearest' });
@@ -175,7 +193,12 @@ function route() {
 window.addEventListener('hashchange', route);
 
 async function show(t) {
-  cur = t; mark();
+  cur = t;
+  if (t.group !== lastGroup) {          // moved to another group: open it, close the rest
+    lastGroup = t.group; openGroups = new Set([t.group]);
+    if (!$('#q').value) buildList();
+  }
+  mark();
   $('#title').textContent = t.title;
   document.title = t.title + ' · Toy CPU encyclopaedia';
   if (t.n || t.page) {
