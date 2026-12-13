@@ -1049,7 +1049,7 @@ def programmer():
     # the clock
     b.append('<a href="clock.svg">' + box(60, 250, 130, 70, '555', '≈ 1 kHz', BLUE) + '</a>')
     b.append(wire('M190 285H236', BLUE, arrow=True) + dot(212, 285, BLUE) + mono(246, 290, 'CLK', 15, DIM))
-    b.append(wire('M212 285V222H500V312H530', BLUE) + text(300, 214, 'pclk', 16, BLUE, MONO, weight=700))
+    b.append(wire('M212 285V222H500V265H535', BLUE) + text(300, 214, 'pclk', 16, BLUE, MONO, weight=700))
     # BOOT: clears the counters; a 10 µF capacitor does the same at power-up
     b.append('<circle cx="110" cy="440" r="26" fill="#1E2534" stroke="#E879A6" stroke-width="2.5"/>' + mono(110, 445, 'BOOT', 12, INK, 'middle', 700))
     b.append(wire('M136 440H236', PINK, arrow=True) + text(150, 430, ov('boot'), 16, PINK, MONO, weight=700) + mono(246, 445, ov('CLR'), 15, DIM))
@@ -1057,14 +1057,14 @@ def programmer():
     # the counters: c0..c7
     b.append('<a href="pc.svg">' + box(240, 240, 190, 320, None, None, AMB) + '</a>')
     b.append(text(335, 540, '2 × 74x161' + WJ, 18, INK, MONO, 'middle', 700) + mono(335, 520, 'the count', 15, DIM, 'middle'))
-    outs = [('c0', 262, TXT), ('c1', 290, TXT), ('c2–c5', 380, AMB), ('c6', 440, PINK), ('c7', 490, TXT)]
+    outs = [('c0', 290, TXT), ('c1', 315, TXT), ('c2–c5', 380, AMB), ('c6', 440, PINK), ('c7', 490, TXT)]
     for name, y, col in outs:
         b.append(mono(420, y + 5, name, 15, DIM, 'end') + wire(f'M430 {y}H470', col))
     b.append(wmark(452, 380, 4))
     b.append(label_in(240, 520, 'ENP') + label_in(240, 545, 'ENT'))
     # ~write~: step 0 of a cell, while the clock is low, while loading
-    g, i, o = g_nor(530, 287, 3); b.append(g + mono(530, 252, '74x27' + WJ, 14, DIM))
-    b.append(wire(f'M470 262H{i[0][0]}') + wire(f'M470 290H490V{i[1][1]}H{i[1][0]}'))
+    g, i, o = g_nor(530, 290, 3); b.append(g + mono(560, 250, '74x27' + WJ, 14, DIM))
+    b.append(wire(f'M470 {i[1][1]}H{i[1][0]}') + wire(f'M470 {i[2][1]}H{i[2][0]}'))
     g, j, p = g_not(590, 345, PINK); b.append(g)
     b.append(wire('M470 440H500V345H590', PINK) + dot(500, 440, PINK))
     g, k, q = g_nand(690, 300); b.append(g + mono(690, 266, '74x00' + WJ, 14, DIM))
