@@ -83,6 +83,9 @@
   .phase h3 { grid-column:1/-1; margin:0; font:700 15px var(--mono); color:#E8E4DA; }
   .phase h3 span { color:var(--dim); font-weight:400; }
   .phase svg { width:100%; height:auto; display:block; }
+  .phase .half { grid-column:1/-1; display:flex; gap:12px; align-items:center; margin:0; font:13px var(--mono); color:#6CB6FF; min-height:26px; }
+  .phase .half.off { visibility:hidden; }
+  .phase .half svg.wave { flex:none; width:112px; height:22px; }
   .phase .say { grid-column:1/-1; font-size:14px; color:#C9D1DE; margin:0; }
   ul.wires { list-style:none; margin:0; padding:0; font:13px/1.9 var(--mono); color:#5A6478; }
   ul.wires li.on { color:#F4F1EA; }
@@ -163,7 +166,7 @@ const PROG = {
 const program = PROG.program;
 
 // ---- the CPU: the same state and switch as emu.ts ----
-let mem, pc, a, b, halted, shown, lastWrite, last, fetched, phase, hl;   // phase: the tick that comes next
+let mem, pc, a, b, halted, shown, lastWrite, last, fetched, phase, hl, clk, started;   // phase: the tick that comes next
 const hex = (v) => v.toString(16).toUpperCase().padStart(2, '0');
 const HEX = (v) => v.toString(16).toUpperCase();
 // One trace line; the column headings go through it too, so they line up.
@@ -176,7 +179,7 @@ const bin8 = (v) => v.toString(2).padStart(8, '0').replace(/(....)(....)/, '$1 $
 function reset() {
   mem = Uint8Array.from(program);
   pc = 0; a = 0; b = 0;
-  halted = false; shown = null; lastWrite = -1; last = null; fetched = null; phase = 'fetch'; hl = 0;
+  halted = false; shown = null; lastWrite = -1; last = null; fetched = null; phase = 'fetch'; hl = 0; clk = 1; started = false;
   traceLines = [];
   render();
 }
@@ -223,11 +226,18 @@ function dis(ir) {
 
 // ---- the clock ----
 let running = true, timer = null;
-function tick() { step(); if (halted) setRunning(false); }
+// Half a clock tick: each tick starts with the rising edge and clk = 1, then clk falls to 0.
+function half() {
+  if (halted) return;
+  if (started && clk === 1) { clk = 0; render(); return; }
+  clk = 1; started = true;
+  step();
+}
+function tick() { half(); if (halted) setRunning(false); }
 function setRunning(on) {
   running = on && !halted;
   clearInterval(timer); timer = null;
-  if (running) timer = setInterval(tick, 500 / Number($('speed').value));
+  if (running) timer = setInterval(tick, 250 / Number($('speed').value));
   render();
 }
 
@@ -316,7 +326,7 @@ function phases(L) {
       E.routes.mem_add = hex(m); E.routes.a_add = hex(a); E.routes.add_amx = hex(aAfter); toA();
       E.vals.ADD = `${hex(a)} ${op === 3 ? '−' : '+'} ${hex(m)}`;
       E.say = `① addresses cell ${N}; its ${hex(m)} goes to the adder’s m input, A’s ${hex(a)} to its a input${op === 3 ? ', and ⑩ SUB makes it subtract' : ''}. ⑦ makes the A input mux take the adder, and ⑧ makes A store ${hex(aAfter)}.`; break;
-    case 4: mem_n(); E.wires.push(5); E.routes.a_mem = hex(a); E.vals.MEM = `[${N}] ← ${hex(a)}`;
+    case 4: mem_n(); if (L.clk === 0) E.wires.push(5); E.routes.a_mem = hex(a); E.vals.MEM = `[${N}] ← ${hex(a)}`;
       E.say = `① addresses cell ${N}; A’s ${hex(a)} waits on the RAM’s data inputs, and ⑤ pulses the write in the second half of the tick.`; break;
     case 5: E.wires.push(4, 8, 11); E.routes.b_amx = hex(b); toA(); E.vals.B = `${b.toString(2).padStart(2, '0')} → 00`;
       E.say = `④ switches the RAM off the data lines and ⑪ lets the buttons’ 74x244 drive them with b = ${hex(b)}. ⑧ makes A store it; when BTN ends, ⑪ rising clears the button latches.`; break;
@@ -333,6 +343,11 @@ function phases(L) {
     default: E.say = 'This opcode is spare: the decoder has an output for it, but no wire uses it.';
   }
   E.wires = [...new Set(E.wires)];
+  F.half = ['clk = 0, second half: the data lines have settled. At the next rising edge IR stores them and PC counts.',
+            'clk = 1, first half: PC’s number travels through the address mux into the RAM, and its cell onto the data lines.'];
+  E.half = ['clk = 0, second half: ' + (op === 4 ? 'clk̅ = 1 now, so ⑤ pulls WE̅ low and the RAM writes. The address has been steady since the first half.'
+                                                : 'everything has settled. The next rising edge stores the result and starts the next FETCH.'),
+            'clk = 1, first half: the rising edge flipped Control to EXECUTE; the decoder’s wires go on and the data starts moving.' + (op === 4 ? ' ⑤ waits for clk = 0.' : '')];
   return [F, E];
 }
 
@@ -371,6 +386,14 @@ function cpuSvg(P) {
     const gap = by <= 40 ? 10 + i * 5 : by <= 210 ? 116 + i * 6 : 300 + i * 6;
     s += `<path d="M${SX} ${y0}H${ch}V${gap}H${bx}V${by - 11}" fill="none" stroke="#E879A6" stroke-width="2.2" stroke-dasharray="7 4"/>`;
   });
+  // the clock: clk into PC, IR, A and Control's flip-flop; clk̅ (through a 74x04) into the RAM's write
+  const STUBS = [[60, 14, 40, 0], [450, 14, 40, 0], [840, 14, 40, 0], [640, 140, 172, 0], [240, 120, 150, 1]];
+  for (const [x, y1, y2, inv] of STUBS) {
+    const hot = P.clk === (inv ? 0 : 1);
+    const c = hot ? '#6CB6FF' : '#2C3B55';
+    s += `<path d="M${x} ${y1}V${y2 - 2}" stroke="${c}" stroke-width="${hot ? 3.5 : 2}"/><path d="M${x - 5} ${y2 - 9}L${x} ${y2 - 1}L${x + 5} ${y2 - 9}" fill="none" stroke="${c}" stroke-width="${hot ? 3 : 2}"/>` +
+         `<text x="${x + 7}" y="${y1 + 13}" font-size="13" font-weight="700" fill="${c}"${inv ? ' text-decoration="overline"' : ''}>clk</text>`;
+  }
   for (const [w, [x, y]] of Object.entries(BADGE)) {
     const lit = P.wires.includes(+w);
     s += `<circle cx="${x}" cy="${y}" r="11" fill="${lit ? '#E879A6' : '#12161F'}" stroke="${lit ? '#E879A6' : '#3A4458'}" stroke-width="1.5"/>` +
@@ -381,11 +404,16 @@ function cpuSvg(P) {
 
 function deeper() {
   if (!fetched) return '<p class="lead" style="color:var(--dim)">Run or Step: each clock tick shows here, FETCH on top, EXECUTE below.</p>';
+  const now = phase === 'execute' ? 0 : 1;        // the tick being drawn: 0 FETCH, 1 EXECUTE
   const f = fetched, F = phases({ ...f, op: f.ir >> 4, n: f.ir & 15, a: 0, b: 0, m: 0, aAfter: 0, pcAfter: 0 })[0];
-  const E = last && phases(last)[1];
-  const now = phase === 'execute' ? 0 : 1;        // the half the last tick drew
+  const E = last && phases({ ...last, clk: now === 1 ? clk : 0 })[1];
+  F.clk = now === 0 ? clk : null; if (E) E.clk = now === 1 ? clk : null;
+  const wave = (c) => `<svg class="wave" viewBox="0 0 112 22" width="112" height="22"><rect x="${c ? 6 : 56}" y="1" width="50" height="20" fill="${c === null ? 'none' : 'rgba(108,182,255,.22)'}"/>` +
+    `<path d="M0 19H6V3H56V19H106V3H112" fill="none" stroke="#6CB6FF" stroke-width="2"/></svg>`;
   const panel = (P, L, i) => P
-    ? `<div class="phase${i === now ? ' now' : ''}"><h3>Tick ${i + 1}: ${P.name} <span>· ${dis(L.ir)} at ${HEX(L.at)}${i !== now ? (i ? ' · the instruction before' : '') : ' · this tick'}</span></h3>${cpuSvg(P)}<p class="say">${P.say}</p></div>`
+    ? `<div class="phase${i === now ? ' now' : ''}"><h3>Tick ${i + 1}: ${P.name} <span>· ${dis(L.ir)} at ${HEX(L.at)}${i !== now ? (i ? ' · the instruction before' : '') : ' · this tick'}</span></h3>` +
+      (i === now ? `<p class="half">${wave(clk)}<span>${P.half[clk]}</span></p>` : `<p class="half off">${wave(null)}<span>clk idle for this half of the picture</span></p>`) +
+      `${cpuSvg(P)}<p class="say">${P.say}</p></div>`
     : '';
   return `<div class="phases">${panel(F, f, 0)}${panel(E, last, 1) || '<div></div>'}</div>`;
 }
@@ -396,7 +424,7 @@ function render() {
   $('disp').innerHTML = digitSvg(hi) + digitSvg(lo);
   const st = $('status');
   st.className = 'status' + (halted ? ' halt' : '');
-  st.textContent = halted ? 'halted: HLT. Reset to start over.' : running ? `running, ${$('speed').value} instructions per second, two ticks each` : 'paused: Step runs one clock tick';
+  st.textContent = halted ? 'halted: HLT. Reset to start over.' : running ? `running, ${$('speed').value} instructions per second: two ticks each, two halves per tick` : 'paused: Step runs half a clock tick';
 
   $('red').classList.toggle('lit', !!(b & 1));
   $('green').classList.toggle('lit', !!(b & 2));
@@ -427,7 +455,7 @@ $('about').innerHTML = PROG.about.replace(/\{([ilhar]):([^}]*)\}/g, '<code class
 $('red').onclick = () => { b |= 1; render(); };      // a press sets its latch at once
 $('green').onclick = () => { b |= 2; render(); };
 $('run').onclick = () => setRunning(!running);
-$('step').onclick = () => step();
+$('step').onclick = () => half();
 $('reset').onclick = () => { const was = running || halted; reset(); setRunning(was); };
 $('speed').onchange = () => setRunning(running);
 document.addEventListener('keydown', (e) => {
@@ -435,7 +463,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'r') $('red').click();
   else if (e.key === 'g') $('green').click();
   else if (e.key === ' ') { e.preventDefault(); if (!halted) setRunning(!running); }
-  else if (e.key === 's' && !running) step();
+  else if (e.key === 's' && !running) half();
 });
 
 reset();
