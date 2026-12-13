@@ -1,6 +1,6 @@
 #!/bin/sh
-# Fetch a datasheet for every chip on the board into toycpu/datasheets/ (not in git: the
-# publishers own them). The drawings link the same addresses: modlib.DS.
+# Fetch a datasheet for every chip on the board into toycpu/datasheets/ (the copies are
+# committed; this refetches any that are missing). The drawings link the same addresses: modlib.DS.
 # DM9368 is discontinued; its only copy online sits behind a page that refuses scripts,
 # so open its link in a browser instead.
 cd "$(dirname "$0")/../datasheets" || exit 1
