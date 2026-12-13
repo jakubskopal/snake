@@ -122,7 +122,7 @@
     </div>
 
   <div class="card tracecard">
-    <h2>Trace: each instruction run, and A and B after it</h2>
+    <h2>Trace: each instruction run, its control word, and the state after it</h2>
     <pre class="trace" id="trace"></pre>
   </div>
   </div>
@@ -170,10 +170,11 @@ let mem, pc, a, b, halted, shown, lastWrite, last, fetched, phase, hl, clk, star
 const hex = (v) => v.toString(16).toUpperCase().padStart(2, '0');
 const HEX = (v) => v.toString(16).toUpperCase();
 // One trace line; the column headings go through it too, so they line up.
-const row = (ad, code, ins, ah, ab, ad10, bb, bd) => `${ad.padStart(4)}  ${code.padEnd(4)}  ${ins.padEnd(11)}  ${ah.padEnd(5)}  ${ab.padEnd(9)}  ${ad10.padStart(5)}  ${bb.padStart(5)}  ${bd.padStart(5)}`;
-// PC: where the instruction was, IR: its machine code; A and B after it ran.
-const HEADER = `<span class="hd">${row('PC', 'IR', 'instruction', 'A hex', 'A binary', 'A dec', 'B bin', 'B dec')
-  .replace(/\b(PC|IR|A|B)\b/g, '<b>$1</b>')}</span>`;
+const row = (ad, code, ins, ah, ab, bb, cw, dh) => `${ad.padStart(4)}  ${code.padEnd(4)}  ${ins.padEnd(11)}  ${ah.padEnd(5)}  ${ab.padEnd(9)}  ${bb.padEnd(5)}  ${cw.padEnd(11)}  ${dh.padEnd(5)}`;
+// PC: where the instruction was, IR: its machine code; A, B and the display D after it ran;
+// C: the control word of its EXECUTE tick, wires ① to ⑪ left to right.
+const HEADER = `<span class="hd">${row('PC', 'IR', 'instruction', 'A hex', 'A binary', 'B bin', 'C bin', 'D hex')
+  .replace(/\b(PC|IR|A|B|C|D)\b/g, '<b>$1</b>')}</span>`;
 const bin8 = (v) => v.toString(2).padStart(8, '0').replace(/(....)(....)/, '$1 $2');
 
 function reset() {
@@ -215,7 +216,8 @@ function step() {
   }
   last = { ...before, aAfter: a, pcAfter: pc };
   hl = pc;
-  addTrace(row(HEX(at), hex(ir), dis(ir), hex(a), bin8(a), String(a), b.toString(2).padStart(2, '0'), String(b)) + (note ? `   <span class="${op === 8 || op === 0 ? 'out' : 'ev'}">${note}</span>` : ''));
+  const cw = phases({ ...last, clk: 0 })[1].wires;
+  addTrace(row(HEX(at), hex(ir), dis(ir), hex(a), bin8(a), b.toString(2).padStart(2, '0'), WIRES.map((_, k) => cw.includes(k + 1) ? 1 : 0).join(''), shown === null ? '--' : hex(shown)) + (note ? `   <span class="${op === 8 || op === 0 ? 'out' : 'ev'}">${note}</span>` : ''));
   render();
 }
 
