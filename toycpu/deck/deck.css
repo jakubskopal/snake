@@ -175,4 +175,4 @@ table.ctl td.cw i{display:inline-block;width:26px;text-align:center;font-style:n
 table.ctl td.cw i.on{color:#12161F;font-weight:700}table.ctl td.cw i.off{color:#B5AE9E}table.ctl td.cw i.z,#control .z{color:#C2477A;font-weight:700}
 table.ctl tr.wn td{padding-top:2px;padding-bottom:2px;font-size:20px;color:#9A5A00}table.ctl tr.wn td.cw{font-size:20px}
 #control .wires{margin-top:20px;font-size:21px;line-height:1.45;color:#3A4150}#control .foot{margin-top:10px}
-table.ctl td.op{font-family:'JetBrains Mono','Courier New',monospace;font-size:24px;font-weight:700;color:#9A5A00}table.ctl td.op.any{font-weight:400;color:#9AA4B5}
+table.ctl td.op{font-family:'JetBrains Mono','Courier New',monospace;font-size:24px;font-weight:700;color:#23857C}table.ctl td.op.any{font-weight:400;color:#9AA4B5}
