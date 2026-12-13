@@ -170,3 +170,8 @@ a.file{color:inherit;text-decoration:none;border-bottom:2px solid #E879A6}
 .rh1{border-color:#7BD88F}.rh2{border-color:#6CB6FF}.rh3{border-color:#F2A93B}.rh4{border-color:#FF6B5E}.rh5{border-color:#E879A6}
 #plan .num{display:flex;align-items:center;white-space:nowrap}#plan .rhs{margin-left:auto;padding-left:10px;display:flex;gap:5px;flex:none}#plan .rhs .rh{margin-left:0;font-size:20px;border-width:2px;vertical-align:0}
 #plan .rhkey{margin-top:40px;font-size:24px;line-height:2;color:#5A6273}#plan .rhkey .k{white-space:nowrap;margin-right:28px}#plan .rhkey .rh{margin-left:0;font-size:20px;border-width:2px;vertical-align:1px;color:#12161F}
+table.ctl td.cw{font-family:'JetBrains Mono','Courier New',monospace;font-size:24px;white-space:nowrap}
+table.ctl td.cw i{display:inline-block;width:26px;text-align:center;font-style:normal}
+table.ctl td.cw i.on{color:#12161F;font-weight:700}table.ctl td.cw i.off{color:#B5AE9E}table.ctl td.cw i.z,#control .z{color:#C2477A;font-weight:700}
+table.ctl tr.wn td{padding-top:2px;padding-bottom:2px;font-size:20px;color:#9A5A00}table.ctl tr.wn td.cw{font-size:20px}
+#control .wires{margin-top:20px;font-size:21px;line-height:1.45;color:#3A4150}#control .foot{margin-top:10px}
