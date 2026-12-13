@@ -50,7 +50,8 @@ def slide_title(sid):
 
 
 deck = json.load(open(os.path.join(ARGS.deck, 'deck.json'), encoding='utf-8'))
-topics = [{'id': 'datapath-control', 'group': 'Overview', 'title': 'The whole CPU: datapath and control'}]
+topics = [{'id': 'datapath-control', 'group': 'Overview', 'title': 'The whole CPU: datapath and control'},
+          {'id': 'emulator', 'group': 'Overview', 'title': 'The emulator: run a program, tick by tick', 'page': '../../../toycpu-emu/index.html'}]
 def nchips(path):
     """'26' from a board drawing's header line, '26 chips on one perfboard'."""
     return re.search(r'>(\d+) chips on one perfboard', open(os.path.join(PROJ, path), encoding='utf-8').read()).group(1)
