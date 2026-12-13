@@ -35,6 +35,7 @@ module toycpu_tb;
     reg [7:0] sw_data = 0;
     reg [7:0] mem [0:15];                      // the program on paper, not in the CPU
     toycpu cpu (.clk(clk), .reset(reset), .btn(btn), .load(load), .write(write), .sw_addr(sw_addr), .sw_data(sw_data),
+                .j_run_n(1'b1), .j_write_n(1'b1), .j_a(4'h0), .j_d(8'h00), .j_halted_n(),   // nothing on the programmer connector
                 .disp(disp), .disp_we(disp_we), .halted(halted));
     reg [8*8-1:0] order_s;
     integer k, keyed = 0;

@@ -120,7 +120,7 @@ $('#reset').onclick = () => { if (confirm('Clear every tick?')) { done.clear(); 
 $('#chips').innerHTML = D.chips.map(c => `<details><summary><span class="chip">${c.ref}</span> · <b>${c.type}</b> · ${c.role} · <a href="atlas.html#modules/${c.page}" target="_top">page</a></summary>`
   + `<table><thead><tr><th>Pin</th><th>Name</th><th>Goes to</th></tr></thead><tbody>`
   + c.pins.map(p => `<tr><td class="m">${p[0]}</td><td class="m">${p[1]}</td><td>${p[2]}</td></tr>`).join('') + '</tbody></table></details>').join('');
-$('#parts').innerHTML = '<table><tbody>' + D.parts.map(p => `<tr><td class="m"><span class="chip">${p.ref}</span></td><td>${({R: 'resistor', C: 'capacitor', pot: 'potentiometer', dip8: '8-way DIP switch', dip4: '4-way DIP switch', rn9: 'resistor network, 9-pin SIP', rn5: 'resistor network, 5-pin SIP', toggle: 'toggle switch'})[p.type] || p.type}</td><td>${p.value}</td></tr>`).join('') + '</tbody></table>';
+$('#parts').innerHTML = '<table><tbody>' + D.parts.map(p => `<tr><td class="m"><span class="chip">${p.ref}</span></td><td>${({R: 'resistor', C: 'capacitor', pot: 'potentiometer', dip8: '8-way DIP switch', dip4: '4-way DIP switch', rn9: 'resistor network, 9-pin SIP', rn5: 'resistor network, 5-pin SIP', toggle: 'toggle switch', hdr20: '2 × 10 box header (IDC)'})[p.type] || p.type}</td><td>${p.value}</td></tr>`).join('') + '</tbody></table>';
 render();
 </script>
 </body>

@@ -54,6 +54,9 @@ PINOUT = {
     # a bussed resistor network (SIP): pin 1 is common to all, one resistor to each other pin
     'rn9': {str(k): k for k in range(1, 10)}, 'rn5': {str(k): k for k in range(1, 6)},
     'toggle': {'1': 1, '2': 2},
+    # the programmer connector: a 2 × 10 box header, odd pins on the row nearer the board's edge
+    'hdr20': {**{n: k for k, n in enumerate(['5V', 'GND', 'D0', 'D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7', 'A0', 'A1', 'A2', 'A3',
+                                              'WRITE', 'RUN', 'HALTED', 'GND2', '5V2', 'GND3'], 1)}},
     'button': {'1': 1, '2': 2}, 'R': {'1': 1, '2': 2}, 'C': {'+': 1, '-': 2}, 'pot': {'1': 1, 'W': 2},
 }
 # pins that drive their net (everything else is an input)
@@ -113,12 +116,15 @@ def _sip(x1, n, y=53):
     return {str(k): (x1 - k + 1, y) for k in range(1, n + 1)}
 
 
+J1_X = 64
 if LOADER:
     PARTS.update({
       'SW4': ('dip8', 'DATA', _dip(31, 8)), 'RN1': ('rn9', '8 × 10 kΩ', _sip(39, 9)),
       'SW5': ('dip4', 'ADDRESS', _dip(42, 4)), 'RN2': ('rn5', '4 × 10 kΩ', _sip(46, 5)),
       'SW6': ('button', 'WRITE', {'1': (49, 56), '2': (51, 58)}), 'R6': ('R', '10 kΩ', {'1': (53, 52), '2': (53, 56)}),
       'SW7': ('toggle', 'LOAD / RUN', {'1': (57, 56), '2': (57, 58)}),
+      # the programmer plugs in here and works the same switches and buttons
+      'J1': ('hdr20', 'PROGRAMMER', {n: (J1_X + (k - 1) // 2, 59 if k % 2 else 58) for n, k in PINOUT['hdr20'].items()}),
     })
 DIGIT_AT = {'DS1': (66, 43), 'DS2': (78, 43)}
 for d, (x, y) in DIGIT_AT.items():
@@ -197,7 +203,7 @@ con('clk', 'U6.1Y', 'U2.1CLK', 'U7.CLK', 'U13.CLK', 'U18.CLK', desc='clk: PC, IR
 if LOADER:
     con('reset_n', 'SW3.1', 'R3.2', 'C30.+', 'U2.1CLR', 'U2.2CLR', 'U7.CLR', 'U14.1CLR', 'U14.2CLR',
         'SW7.1', 'SW6.2', 'U27.S', 'U28.S', 'U29.S',
-        desc='~reset~ (= ~run~): low while RESET is pressed, LOAD/RUN is at LOAD (and briefly at power-up); low also hands the RAM to the loader')
+        desc='~reset~ (= ~run~): low while RESET is pressed, LOAD/RUN is at LOAD, the programmer pulls it (and briefly at power-up); low also hands the RAM to the loader')
 else:
     con('reset_n', 'SW3.1', 'R3.2', 'C30.+', 'U2.1CLR', 'U2.2CLR', 'U7.CLR', 'U14.1CLR', 'U14.2CLR',
         desc='~reset~: low while RESET is pressed (and briefly at power-up)')
@@ -305,6 +311,16 @@ if LOADER:
     tie('VCC', *[f'SW4.{k}' for k in range(1, 9)], *[f'SW5.{k}' for k in range(1, 5)], 'R6.1')
     tie('GND', 'RN1.1', 'RN2.1', 'SW7.2', 'U27.G', 'U28.G', 'U29.G')
     con('write_n', 'SW6.1', 'R6.2', 'U20.2B', desc='~write~: low while WRITE is pressed in LOAD (its other leg is on ~reset~)')
+    # the programmer connector J1: the same lines the switches and buttons work, plus ~halted~
+    for i in range(8):
+        con(f'swd{i}', f'J1.D{i}')
+    for i in range(4):
+        con(f'swa{i}', f'J1.A{i}')
+    con('write_n', 'J1.WRITE')
+    con('reset_n', 'J1.RUN')
+    con('halted_n', 'J1.HALTED', desc='~halted~: high while running; the programmer waits for it to go low')
+    tie('VCC', 'J1.5V', 'J1.5V2')
+    tie('GND', 'J1.GND', 'J1.GND2', 'J1.GND3')
 
 
 def chain(ends):

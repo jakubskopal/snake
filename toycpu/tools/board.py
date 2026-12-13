@@ -184,6 +184,20 @@ def toggle_switch(i, j, name):
             + text(x, y + P * 3.6, name, 13, INK, SANS, 'middle', 700))
 
 
+def header(i, j, n, name):
+    """A 2-row box header, n pins a row, in rows j and j + 1; the key gap faces the board's edge, pin 1 is bottom left."""
+    x0, x1 = hx(i) - P * .9, hx(i + n - 1) + P * .9
+    y0, y1 = hy(j) - P * .9, hy(j + 1) + P * .9
+    s = f'<rect x="{x0:g}" y="{y0:g}" width="{x1 - x0:g}" height="{y1 - y0:g}" rx="2" fill="#2A2F38" stroke="{PINK}" stroke-width="2"/>'
+    xm = (x0 + x1) / 2
+    s += f'<rect x="{xm - P:g}" y="{y1 - 4:g}" width="{P * 2:g}" height="4" fill="{BOARD}"/>'
+    for k in range(n):
+        for yy in (j, j + 1):
+            s += f'<rect x="{hx(i + k) - 3.5:g}" y="{hy(yy) - 3.5:g}" width="7" height="7" fill="{PIN}"/>'
+    s += f'<path d="M{x0 + 2:g} {y1 - 2:g}l7 0l-7 -7z" fill="{PINK}"/>'
+    return s + text(xm, y0 - 5, name, 11, PINK, SANS, 'middle', 700)
+
+
 def digit(i, j, link):
     """A 0.56 inch 7-segment digit: 5 pins top and bottom, 0.6 inch apart."""
     x0, y0 = hx(i) - P * .5, hy(j) - P * .5
@@ -248,6 +262,8 @@ def draw(wired):
                  + dip(31, 56, 8, 'DATA  7 … 0') + dip(42, 56, 4, 'ADDR')
                  + button(49, 56, 'WRITE', AMB) + resistor(53, 52)
                  + toggle_switch(57, 56, 'LOAD / RUN') + '</a>')
+        # the programmer plugs in beside them and works the same lines
+        b.append('<a href="programmer.svg">' + header(N.J1_X, 58, 10, 'PROGRAMMER') + '</a>')
     else:
         # free room: the RAM starts empty, so a real board needs a way to load the program
         fx0, fy0, fx1, fy1 = hx(31) - P / 2, hy(43) - P / 2, hx(61) + P / 2, hy(52) + P / 2
@@ -296,7 +312,8 @@ NOTES = [
 ]
 if N.LOADER:
     NOTES += ['# The loader',
-              'The RAM is empty at power-up. At the front, an 8-way and a 4-way **DIP switch**, a **WRITE** button and a **LOAD / RUN** switch key a program in, cell by cell, through three 74x157 muxes: see the loader’s page.']
+              'The RAM is empty at power-up. At the front, an 8-way and a 4-way **DIP switch**, a **WRITE** button and a **LOAD / RUN** switch key a program in, cell by cell, through three 74x157 muxes: see the loader’s page.',
+              'Beside them, a 20-pin **programmer** header (J1) carries the same lines, plus ~halted~: the programmer, a separate small board with an EEPROM, plugs in there and works the switches for you.']
 else:
     NOTES += ['# Next',
               'The RAM is empty at power-up, and this board has no way to fill it: the simulation writes the program straight into the RAM. The next stage adds a **program loader** in the free room at the front.']

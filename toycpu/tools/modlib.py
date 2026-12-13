@@ -10,19 +10,19 @@ HEAD = 'Space Grotesk, Arial, sans-serif'
 
 PINS = {'74x161': 14, '74x157': 14, '74x189': 14, '74x283': 14, 'DM9368': 14, '74x04': 12, '74x86': 12,
         '74x74': 12, '74x00': 12, '74x08': 12, '74x10': 12, '74x02': 12, '74x21': 12, '74x377': 18, '74x244': 18,
-        '74x154': 22, '555': 6}
+        '74x154': 22, '555': 6, '74x27': 12, '28C64': 26}
 
 
 MN = {'74x00': 'NAND', '74x10': 'NAND-3', '74x02': 'NOR', '74x04': 'NOT', '74x08': 'AND', '74x21': 'AND-4', '74x86': 'XOR',
       '74x74': 'D flip-flop', '74x154': '4→16 decoder', '74x157': '2→1 mux', '74x161': 'counter',
       '74x189': '16×4 RAM', '74x244': 'buffer', '74x283': 'adder', '74x377': 'register',
-      'DM9368': 'hex display latch', '555': 'timer'}
+      'DM9368': 'hex display latch', '555': 'timer', '74x27': 'NOR-3', '28C64': '8K×8 EEPROM'}
 # each chip's datasheet (copies in toycpu/datasheets/, fetched by tools/datasheets.sh)
 TI = 'https://www.ti.com/lit/ds/symlink/'
-DS = {**{c: f'{TI}sn74hc{c[3:]}.pdf' for c in ('74x00', '74x02', '74x04', '74x08', '74x10', '74x21', '74x74', '74x86',
+DS = {**{c: f'{TI}sn74hc{c[3:]}.pdf' for c in ('74x00', '74x02', '74x04', '74x08', '74x10', '74x21', '74x27', '74x74', '74x86',
                                               '74x157', '74x161', '74x244', '74x377')},
       '74x154': TI + 'cd74hc154.pdf', '74x283': TI + 'cd74hc283.pdf', '555': TI + 'ne555.pdf',
-      '74x189': 'https://eater.net/datasheets/74189.pdf',
+      '74x189': 'https://eater.net/datasheets/74189.pdf', '28C64': 'https://ww1.microchip.com/downloads/en/DeviceDoc/doc0270.pdf',
       'DM9368': 'https://electronicsdatasheets.com/download/53b5064ee34e248313234e7f.pdf?format=pdf'}
 WJ = '\u2060'   # marks a chip name that already carries its mnemonic
 

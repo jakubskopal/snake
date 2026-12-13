@@ -1,3 +1,4 @@
 build/
 toycpu*/*.vvp
 toycpu/board/*.vvp
+toycpu/programmer/*.vvp

@@ -105,6 +105,19 @@ data_pins = ~reset~ ? a : sw_data;          // 2 × 74x157
 ~write~ = !(write && !~reset~);
 ~WE~ = sta_we_n && ~write~;                 // 74x21
 if (!~WE~) mem[addr_pins] = data_pins;''',
+    'programmer': r'''
+// BOOT or power-up: count = 0. Then, at every
+// rising pclk edge:
+if (c6 && c7) ;                  // 192: done
+else if (c6 && !halted) ;        // wait for HLT
+else count++;
+cell = (count >> 2) & 0xF;       // c2-c5
+run_n = c6;                      // low: loading
+if (!c6) {
+  addr = cell;                   // the diodes
+  data = rom[c7 << 12 | p << 4 | cell];
+}
+write_n = c0 | c1 | pclk | c6;''',
     'control': r'''
 // at every rising clk edge:
 ex = !ex;                // EXECUTE, FETCH, ...
@@ -157,6 +170,10 @@ TT = {
     'loader': (['LOAD/RUN', 'WRITE', 'the RAM'],
                [('RUN', 'x', 'the CPU’s'), ('LOAD', 'up', 'keeps its cells'), ('LOAD', 'pressed', 'stores DATA at ADDRESS')],
                'x = either'),
+    'programmer': (['count', 'c7', 'c6', '~run~', 'the CPU'],
+                   [('0–63', 0, 0, 0, 'gets the splash'), ('64–127', 0, 1, 1, 'shows p, halts'),
+                    ('128–191', 1, 0, 0, 'gets program p'), ('192', 1, 1, 1, 'runs program p')],
+                   'The count waits at 64 until ~halted~ goes low, and stops at 192.'),
     'clock': (['capacitor', 'out'], [('below ⅓ VCC', 1), ('in between', 'out (keeps)'), ('above ⅔ VCC', 0)], None),
     'control': (['step'] + list('①②③④⑤⑥⑦⑧⑨⑩⑪'),
                 [['FETCH'] + _wires(3, 6), ['LDA'] + _wires(1, 8), ['STA'] + _wires(1, star=5),
@@ -996,6 +1013,7 @@ def loader():
     b.append(mono(820, hy + 40, 'Cells the program does not use', 16, DIM) + mono(820, hy + 62, 'can stay as they came up.', 16, DIM))
     b.append(mono(820, hy + 102, 'Knob up = on = 1.', 16, DIM))
     b.append('<a href="board-loader.svg">' + text(820, hy + 150, 'where it sits on the board →', 18, PINK, SANS, weight=700) + '</a>')
+    b.append('<a href="programmer.svg">' + text(820, hy + 186, 'next: a programmer keys it in for you →', 18, PINK, SANS, weight=700) + '</a>')
     H = hy + 18 + len(rows) * 36 + 40
 
     notes = ['# How it works',
@@ -1007,10 +1025,141 @@ def loader():
              'Back to RUN and press RESET: ~reset~ rises, the muxes hand the RAM back to the CPU, and it starts at address 0.',
              '# Why this way',
              'Three chips and a spare gate, no programmer, nothing hidden: you watch every bit go in. The cost is 16 cells by hand at each power-up, about a minute, gone at power-off.',
-             'An EEPROM that copies itself in at reset would start on its own, but it needs a 28C16, a counter and sequencing logic (about six chips) and an EEPROM programmer.']
+             'An EEPROM that copies itself in would start on its own, but it needs a 28C64, counters and sequencing logic: about six chips. That is the **programmer**, on its own board: it plugs into J1 beside these switches and works them for you.']
     notes = notes + incode('loader')
     return page('Program loader', [('3 × ', '74x157'), ' + ', ('½ ', '74x21')],
                 'Switches and a WRITE button that put a program into the empty RAM.', ''.join(b), notes, H=H)
+
+
+# =============================================================== Programmer
+def diode(x, y, back=False, color=TXT):
+    """A diode from x to x + 40 on a wire at y; the bar is the cathode: right, or left with back=True."""
+    a, k = (x + 10, x + 28) if not back else (x + 30, x + 12)
+    return (wire(f'M{x} {y}H{x + 40}', color)
+            + f'<path d="M{a} {y - 10}L{k} {y}L{a} {y + 10}z" fill="{BOX}" stroke="{color}" stroke-width="2.5"/>'
+            + f'<path d="M{k} {y - 10}V{y + 10}" stroke="{color}" stroke-width="3"/>')
+
+
+@module
+def programmer():
+    import eeprom
+    b = []
+    b.append(text(60, 200, 'The module', 26, INK, HEAD, weight=700)
+             + mono(250, 200, 'a separate small board, on a ribbon to J1', 17, DIM))
+    # the clock
+    b.append('<a href="clock.svg">' + box(60, 250, 130, 70, '555', '≈ 1 kHz', BLUE) + '</a>')
+    b.append(wire('M190 285H236', BLUE, arrow=True) + dot(212, 285, BLUE) + mono(246, 290, 'CLK', 15, DIM))
+    b.append(wire('M212 285V222H500V312H530', BLUE) + text(300, 214, 'pclk', 16, BLUE, MONO, weight=700))
+    # BOOT: clears the counters; a 10 µF capacitor does the same at power-up
+    b.append('<circle cx="110" cy="440" r="26" fill="#1E2534" stroke="#E879A6" stroke-width="2.5"/>' + mono(110, 445, 'BOOT', 12, INK, 'middle', 700))
+    b.append(wire('M136 440H236', PINK, arrow=True) + text(150, 430, ov('boot'), 16, PINK, MONO, weight=700) + mono(246, 445, ov('CLR'), 15, DIM))
+    b.append(mono(60, 482, '10 kΩ up, 10 µF:', 14, DIM) + mono(60, 498, 'power-up boots too', 14, DIM))
+    # the counters: c0..c7
+    b.append('<a href="pc.svg">' + box(240, 240, 190, 320, None, None, AMB) + '</a>')
+    b.append(text(335, 540, '2 × 74x161' + WJ, 18, INK, MONO, 'middle', 700) + mono(335, 520, 'the count', 15, DIM, 'middle'))
+    outs = [('c0', 262, TXT), ('c1', 290, TXT), ('c2–c5', 380, AMB), ('c6', 440, PINK), ('c7', 490, TXT)]
+    for name, y, col in outs:
+        b.append(mono(420, y + 5, name, 15, DIM, 'end') + wire(f'M430 {y}H470', col))
+    b.append(wmark(452, 380, 4))
+    b.append(label_in(240, 520, 'ENP') + label_in(240, 545, 'ENT'))
+    # ~write~: step 0 of a cell, while the clock is low, while loading
+    g, i, o = g_nor(530, 287, 3); b.append(g + mono(530, 252, '74x27' + WJ, 14, DIM))
+    b.append(wire(f'M470 262H{i[0][0]}') + wire(f'M470 290H490V{i[1][1]}H{i[1][0]}'))
+    g, j, p = g_not(590, 345, PINK); b.append(g)
+    b.append(wire('M470 440H500V345H590', PINK) + dot(500, 440, PINK))
+    g, k, q = g_nand(690, 300); b.append(g + mono(690, 266, '74x00' + WJ, 14, DIM))
+    b.append(wire(f'M{o[0]} {o[1]}H650V{k[0][1]}H{k[0][0]}') + text(600, 280, 'step 0', 14, DIM, MONO))
+    b.append(wire(f'M{p[0]} 345H660V{k[1][1]}H{k[1][0]}', PINK) + text(668, 352, 'loading', 14, DIM, MONO))
+    b.append(wire(f'M{q[0]} 300H940') + diode(940, 300, back=True, color=PINK) + wire('M980 300H1060', PINK, arrow=True))
+    b.append(text(760, 290, ov('write'), 17, PINK, MONO, weight=700))
+    # address: the cell, through four diodes
+    b.append(wire('M470 380H940', AMB) + diode(940, 380, color=AMB) + wire('M980 380H1060', AMB, arrow=True) + wmark(1010, 380, 4))
+    # ~run~: c6 through 220 Ω and a diode
+    b.append(wire('M470 440H860', PINK) + text(760, 430, ov('run') + ' = c6', 17, PINK, MONO, weight=700))
+    r, ra, rb = resistor(860, 440, horizontal=True, label='220 Ω', color=PINK); b.append(r)
+    b.append(wire(f'M{rb[0]} 440H940', PINK) + diode(940, 440, back=True, color=PINK) + wire('M980 440H1060', PINK, arrow=True))
+    # the EEPROM
+    b.append(box(600, 560, 240, 190, None, None, AMB))
+    b.append(text(720, 650, '28C64' + WJ, 22, INK, HEAD, 'middle', 700) + mono(720, 676, 'the library', 16, DIM, 'middle'))
+    b.append(wire('M560 380V590H596', AMB, arrow=True) + dot(560, 380, AMB) + wmark(578, 590, 4) + mono(608, 595, 'A0–3', 14, DIM))
+    b.append(wire('M540 490V620H596', TXT, arrow=True) + wire('M470 490H540') + mono(608, 625, 'A12', 14, DIM))
+    b.append(wire('M520 440V710H596', PINK, arrow=True) + dot(520, 440, PINK) + mono(608, 715, ov('OE'), 14, DIM))
+    b.append(wire('M840 640H940', AMB) + wmark(880, 640, 8) + mono(848, 630, 'D0–7', 14, DIM) + diode(940, 640, color=AMB) + wire('M980 640H1060', AMB, arrow=True) + wmark(1010, 640, 8))
+    b.append(mono(900, 680, '14 diodes, BAT85', 14, DIM))
+    # SELECT: program p on A4..A11, so p * 16
+    b.append(box(620, 800, 200, 70, None, None, '#A8323A') + dip_row(640, 810, 0x01, 8, .75) + mono(720, 858, 'SELECT p', 14, INK, 'middle', 700))
+    b.append(wire('M720 800V754', DIM, arrow=True) + wmark(720, 766, 8) + mono(832, 845, 'A4–11: p × 16', 14, DIM))
+    # count enables
+    g, i1, o1 = g_nand(250, 640); b.append(g + mono(250, 608, '74x00' + WJ, 14, DIM))
+    b.append(label_in(i1[0][0], i1[0][1], 'c6', PINK, 15) + label_in(i1[1][0], i1[1][1], 'c7', TXT, 15))
+    b.append(wire(f'M{o1[0]} 640H360') + mono(368, 645, '→ ENT: stop at 192', 15, TXT))
+    g, i2, o2 = g_nand(250, 740); b.append(g + mono(250, 708, '74x00' + WJ, 14, DIM))
+    b.append(label_in(i2[0][0], i2[0][1], 'c6', PINK, 15))
+    b.append(wire(f'M{o2[0]} 740H360') + mono(368, 745, '→ ENP: wait for HLT', 15, TXT))
+    # J1
+    b.append('<a href="board-loader.svg">' + box(1064, 240, 210, 560, None, None, PINK) + '</a>')
+    b.append(text(1169, 274, 'J1', 24, INK, HEAD, 'middle', 700) + mono(1169, 296, 'to the CPU board', 13, DIM, 'middle'))
+    for y, t, n in ((330, 'WRITE', '15'), (390, 'A0–A3', '11–14'), (450, 'RUN', '16'), (650, 'D0–D7', '3–10'), (730, 'HALTED', '17')):
+        b.append(text(1080, y, ov(t) if t in ('WRITE', 'RUN', 'HALTED') else t, 16, INK, MONO, weight=700) + mono(1262, y, n, 14, DIM, 'end'))
+    b.append(wire(f'M1064 726H990V780H190V{i2[1][1]}H{i2[1][0]}', PINK) + text(850, 804, ov('halted') + ' from the CPU', 15, PINK, MONO))
+    b.append(mono(1080, 770, '+5 V, GND: power', 13, DIM))
+
+    # one cell: four counts
+    y0 = 960
+    b.append(text(60, y0, 'One cell: four counts, one write', 26, INK, HEAD, weight=700))
+    X0, U = 220, 70
+    xs = [X0 + U * k for k in range(9)]
+    clk = [(X0, 1)] + [pt for k in range(8) for pt in ((xs[k] + U / 2, 0), (xs[k + 1], 1))][:-1]
+    c0 = [(X0, 0)] + [(xs[k], k % 2) for k in range(1, 8)]
+    c1 = [(X0, 0)] + [(xs[k], (k // 2) % 2) for k in range(1, 8)]
+    wr = [(X0, 1), (xs[0] + U / 2, 0), (xs[1], 1), (xs[4] + U / 2, 0), (xs[5], 1)]
+    rows = [('pclk', y0 + 70, BLUE, clk), ('c0', y0 + 130, TXT, c0), ('c1', y0 + 190, TXT, c1)]
+    b.append(timing(X0, rows, xs[8]))
+    yc = y0 + 230
+    b.append(text(X0 - 16, yc + 6, 'cell', 18, AMB, MONO, 'end', 700))
+    for k, lab in ((0, 'cell 0'), (4, 'cell 1')):
+        b.append(f'<path d="M{xs[k] + 6} {yc - 14}L{xs[k + 4] - 6} {yc - 14}L{xs[k + 4]} {yc}L{xs[k + 4] - 6} {yc + 14}L{xs[k] + 6} {yc + 14}L{xs[k]} {yc}z" fill="none" stroke="{AMB}" stroke-width="2.5"/>'
+                 + mono((xs[k] + xs[k + 4]) / 2, yc + 6, lab, 16, AMB, 'middle'))
+    b.append(timing(X0, [(ov('write'), y0 + 310, PINK, wr)], xs[8]))
+    for k in range(9):
+        b.append(f'<path d="M{xs[k]} {y0 + 30}V{y0 + 320}" stroke="#2A3244" stroke-width="1" stroke-dasharray="3 5"/>')
+    b.append(mono(xs[0] + U / 2, y0 + 350, 'writes: the cell moved half a clock ago', 15, PINK)
+             + mono(xs[0] + U / 2, y0 + 372, 'and stays three counts more', 15, PINK))
+    b.append(mono(xs[8] + 20, y0 + 76, 'counters step on', 15, DIM) + mono(xs[8] + 20, y0 + 96, 'each rising edge,', 15, DIM)
+             + mono(xs[8] + 20, y0 + 116, 'with pclk high:', 15, DIM) + mono(xs[8] + 20, y0 + 136, ov('write') + ' stays high', 15, DIM))
+
+    # the library
+    y1 = y0 + 440
+    b.append(text(60, y1, 'The library in the EEPROM', 26, INK, HEAD, weight=700))
+    b.append(mono(60, y1 + 34, '16 bytes a slot, at p × 16; A12 (c7) picks the half. tools/eeprom.py writes it.', 17, DIM))
+    rom = eeprom.image()
+    rowsl = [(0x0000, 'splash 00: LDA [3], DSP, HLT, 00'), (0x0010, 'splash 01: shows 01'), (None, '… one per slot, to FF'),
+             (0x1000, 'program 00: countdown.hex'), (0x1010, 'program 01: add.hex'), (0x1020, 'program 02: buttons.hex'),
+             (0x1030, 'program 03: empty, HLT at once')]
+    for k, (ad, what) in enumerate(rowsl):
+        y = y1 + 80 + k * 32
+        if ad is None:
+            b.append(mono(60, y, '…', 17, DIM) + mono(760, y, what, 16, DIM))
+            continue
+        b.append(mono(60, y, f'{ad:04X}', 17, AMB, weight=700) + mono(130, y, ' '.join(f'{v:02X}' for v in rom[ad:ad + 16]), 17, TXT)
+                 + mono(760, y, what, 16, DIM))
+    H = y1 + 80 + len(rowsl) * 32 + 20
+
+    notes = ['# How it works',
+             'A second front panel that works itself. It plugs into **J1** on the CPU board, whose pins are the same wires as the DATA and ADDRESS switches, WRITE and LOAD/RUN.',
+             '**SELECT** picks program p, 00 to FF: eight switches on the EEPROM’s A4–A11, so the program sits at p × 16. **BOOT**, or power-up, clears two **74x161** counters, and the count does the rest.',
+             '**Loading.** While c6 = 0 the programmer holds ~run~ low: the CPU waits, and its loader hands the RAM to J1. c2–c5 step through the 16 cells, the EEPROM puts each byte on D0–D7, and ~write~ pulses once per cell.',
+             '**The number.** It loads twice. First a splash from the lower half: LDA [3], DSP, HLT, p. It lets go of ~run~; the CPU shows p and halts; ~halted~ lets the count go on. Then program p from the upper half (A12 = c7), and it lets go for good: the count stops at 192, the CPU runs p, and the display shows p until p shows something.',
+             '**Diodes, not drivers.** Every line into the CPU goes through a diode. Onto DATA and ADDRESS it can only add 1s, as a switch would; onto ~write~ and ~run~ it can only pull low, as a button would. Idle, it adds nothing, so the switches still work and nothing fights. Leave them at 0 while it loads: a switch at 1 ORs into every byte.',
+             '**Timing.** A cell takes four counts. ~write~ is low only in step 0 while the clock is low, so the address moved half a clock earlier and stays three counts after: the slow rise of ~write~ through its 10 kΩ pull-up never meets a new address. The counters change on rising edges, where the clock is high and holds ~write~ high: no glitch.',
+             'Schottky diodes (BAT85) keep a low below 0.5 V. 220 Ω on ~run~ lets the gate empty the CPU’s 1 µF reset capacitor without overloading it.',
+             '# J1: 2 × 10 pins',
+             '1 +5 V · 2 GND · 3–10 D0–D7 · 11–14 A0–A3 · 15 ~write~ · 16 ~run~ · 17 ~halted~ · 18, 20 GND · 19 +5 V. The programmer runs on the CPU’s power.',
+             '# Parts',
+             'A 555 (with 1 kΩ, 68 kΩ, 10 nF), 2 × 74x161, a 74x27, a 74x00, a 28C64, an 8-way DIP switch and 8 × 10 kΩ, BOOT with 10 kΩ and 10 µF, 14 BAT85, 220 Ω, a 2 × 10 box header and a ribbon. Burn programmer/library.bin into the 28C64 with any EEPROM programmer: a TL866, or an Arduino as in Ben Eater’s build.']
+    notes = notes + incode('programmer')
+    return page('Programmer', [('', '555'), ' + ', ('2 × ', '74x161'), ' + ', ('', '74x27'), ' + ', ('', '74x00'), ' + ', ('', '28C64')],
+                'A boot loader on its own board: it keys a program in from an EEPROM for you.', ''.join(b), notes, H=H)
 
 
 # =============================================================== Control

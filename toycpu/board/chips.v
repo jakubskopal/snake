@@ -17,6 +17,12 @@ module ic7408 (input p1, p2, p4, p5, p9, p10, p12, p13, output p3, p6, p8, p11);
     assign #0.2 p8 = p9 & p10;     assign #0.2 p11 = p12 & p13;
 endmodule
 
+module ic7427 (input p1, p2, p3, p4, p5, p9, p10, p11, p13, output p6, p8, p12);   // 3 × NOR-3 (the programmer)
+    assign #0.2 p12 = ~(p1 | p2 | p13);
+    assign #0.2 p6 = ~(p3 | p4 | p5);
+    assign #0.2 p8 = ~(p9 | p10 | p11);
+endmodule
+
 module ic7486 (input p1, p2, p4, p5, p9, p10, p12, p13, output p3, p6, p8, p11);   // 4 × XOR
     assign #0.2 p3 = p1 ^ p2;      assign #0.2 p6 = p4 ^ p5;
     assign #0.2 p8 = p9 ^ p10;     assign #0.2 p11 = p12 ^ p13;
@@ -115,4 +121,12 @@ module icDM9368 (input p1, p2, p3, p5, p6, p7, output p4, p9, p10, p11, p12, p13
     endcase
     assign #0.4 {p14, p15, p9, p10, p11, p12, p13} = blank ? 7'b0 : s;    // g f e d c b a
     assign p4 = !blank;                                                     // RBO̅
+endmodule
+
+module ic28C64 (input p2, p3, p4, p5, p6, p7, p8, p9, p10, p20, p21, p22, p23, p24, p25, p27,
+                output p11, p12, p13, p15, p16, p17, p18, p19);  // 8 K × 8 EEPROM (the programmer), read only here
+    reg [7:0] rom [0:8191];
+    wire [12:0] a = {p2, p23, p21, p24, p25, p3, p4, p5, p6, p7, p8, p9, p10};   // A12 A11 A10 A9 A8 A7 .. A0
+    // CE̅ and OE̅ low: drive the byte; otherwise let go. WE̅ (p27) stays high: never written on the board.
+    assign #1 {p19, p18, p17, p16, p15, p13, p12, p11} = (!p20 && !p22) ? rom[a] : 8'bz;   // I/O7 .. I/O0
 endmodule

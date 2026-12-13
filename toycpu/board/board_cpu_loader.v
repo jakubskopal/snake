@@ -2,19 +2,22 @@
 // The toy CPU with its program loader, wired exactly as wiring-loader.html says, chip by chip.
 // The ports of toycpu.v plus the loader's front panel; toycpu_tb.v built with -DLOADER
 // keys each program in through those switches: nothing reaches into the RAM from outside.
+// The j_ ports are the programmer connector J1 (board/programmer.v plugs in there).
 `timescale 1ns/10ps
 module toycpu (input wire clk, input wire reset, input wire [1:0] btn,
                input wire load, input wire write, input wire [3:0] sw_addr, input wire [7:0] sw_data,
-               output wire [7:0] disp, output wire disp_we, output wire halted);
+               input wire j_run_n, input wire j_write_n, input wire [3:0] j_a, input wire [7:0] j_d,
+               output wire j_halted_n, output wire [7:0] disp, output wire disp_we, output wire halted);
     wire ADD_n, A_E_n, BTN_n, CS_n, DS1_a, DS1_b, DS1_c, DS1_d, DS1_e, DS1_f, DS1_g, DS2_a, DS2_b, DS2_c, DS2_d, DS2_e, DS2_f, DS2_g, DSP_n, HLT_n, JMP_n, JZ, JZ_n, LDA_n, LOAD_n, STA, STA_n, SUB, SUB_n, WE_n, Z, a0, a1, a2, a3, a4, a5, a6, a7, addr0, addr1, addr2, addr3, amux0, amux1, amux2, amux3, amux4, amux5, amux6, amux7, amux_s, b0_n, b1_n, carry, clk_g, clk_n, ctrl, d0, d1, d2, d3, d4, d5, d6, d7, dis, dn0, dn1, dn2, dn3, dn4, dn5, dn6, dn7, execute, fetch, green_n, halted_n, jz_take_n, lda_add_n, m0, m1, m2, m3, m4, m5, m6, m7, ma0, ma1, ma2, ma3, n0, n1, n2, n3, nor0, nor1, nor2, nor3, op0, op1, op2, op3, osc, pc0, pc1, pc2, pc3, red_n, reset_n, rv, sta_we_n, sub_btn_n, sum0, sum1, sum2, sum3, sum4, sum5, sum6, sum7, swa0, swa1, swa2, swa3, swd0, swd1, swd2, swd3, swd4, swd5, swd6, swd7, thr, wd0, wd1, wd2, wd3, wd4, wd5, wd6, wd7, write_n;
     // the outside world: the 555, RESET and the two buttons, and the loader's switches
     assign osc = clk;
-    assign reset_n = ~(reset | load);         // RESET pressed, or LOAD/RUN at LOAD: both pull it to ground
+    assign reset_n = ~(reset | load) & j_run_n;   // RESET pressed, LOAD/RUN at LOAD, or the programmer: all pull it to ground
     assign red_n = ~btn[0];
     assign green_n = ~btn[1];
-    assign write_n = ~(write & ~reset_n);     // WRITE joins write_n to reset_n: low only while that is low
-    assign {swd7, swd6, swd5, swd4, swd3, swd2, swd1, swd0} = sw_data;   // DIP switches: on = 1
-    assign {swa3, swa2, swa1, swa0} = sw_addr;
+    assign write_n = ~(write & ~reset_n) & j_write_n;   // WRITE joins write_n to reset_n; the programmer pulls it low itself
+    assign {swd7, swd6, swd5, swd4, swd3, swd2, swd1, swd0} = sw_data | j_d;   // DIP switches: on = 1; the programmer's diodes add 1s
+    assign {swa3, swa2, swa1, swa0} = sw_addr | j_a;
+    assign j_halted_n = halted_n;
     ic7474 U2 (.p1(reset_n), .p2(fetch), .p3(clk_g), .p4(1'b1), .p5(execute), .p6(fetch), .p8(halted_n), .p9(halted), .p10(HLT_n), .p11(1'b0), .p12(1'b1), .p13(reset_n));   // fetch, halt
     ic74154 U3 (.p1(HLT_n), .p2(LDA_n), .p3(ADD_n), .p4(SUB_n), .p5(STA_n), .p6(BTN_n), .p7(JMP_n), .p8(JZ_n), .p9(DSP_n), .p18(fetch), .p19(1'b0), .p20(op3), .p21(op2), .p22(op1), .p23(op0));   // opcode decoder
     ic7400 U4 (.p1(JZ), .p2(Z), .p3(jz_take_n), .p4(osc), .p5(halted_n), .p6(clk_n), .p8(sta_we_n), .p9(STA), .p10(clk_n), .p11(amux_s), .p12(ADD_n), .p13(SUB_n));   // control

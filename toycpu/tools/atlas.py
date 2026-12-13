@@ -36,7 +36,7 @@ def svg_chips(path):
     if a < 0 or b < 0:
         return []
     out = []
-    for c in re.findall(r'>(74x\d+|DM9368|555)\b', s[a:b]):
+    for c in re.findall(r'>(74x\d+|DM9368|555|28C64)\b', s[a:b]):
         c = f'{c} {MN[c]}' if c in MN else c
         if c not in out:
             out.append(c)
@@ -63,7 +63,8 @@ topics += [{'id': 'modules/board', 'group': 'Overview', 'title': f'The board: {n
            {'id': 'wiring', 'group': 'Overview', 'title': 'Wiring list: every wire, pin by pin', 'page': 'wiring.html'},
            {'id': 'modules/board-loader', 'group': 'Overview', 'title': f'Next: the board with the program loader, {nchips("modules/board-loader.svg")} chips'},
            {'id': 'modules/board-loader-wires', 'group': 'Overview', 'title': 'The board with the loader, every wire'},
-           {'id': 'wiring-loader', 'group': 'Overview', 'title': 'Wiring list with the loader', 'page': 'wiring-loader.html'}]
+           {'id': 'wiring-loader', 'group': 'Overview', 'title': 'Wiring list with the loader', 'page': 'wiring-loader.html'},
+           {'id': 'modules/programmer', 'group': 'Overview', 'title': 'Next: the programmer, a boot loader on a ribbon'}]
 topics += [{'id': 'slide/' + sid, 'group': 'Slides', 'title': f'{i + 1}. {slide_title(sid)}', 'n': i + 1}
            for i, sid in enumerate(deck['order'])]
 topics += [{'id': 'modules/' + m, 'group': grp, 'gc': gc, 'title': svg_title(f'modules/{m}.svg'), 'chips': svg_chips(f'modules/{m}.svg')}

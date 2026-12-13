@@ -14,6 +14,7 @@ done <<LIST
 74x08 $TI/sn74hc08.pdf
 74x10 $TI/sn74hc10.pdf
 74x21 $TI/sn74hc21.pdf
+74x27 $TI/sn74hc27.pdf
 74x74 $TI/sn74hc74.pdf
 74x86 $TI/sn74hc86.pdf
 74x154 $TI/cd74hc154.pdf
@@ -24,4 +25,5 @@ done <<LIST
 74x283 $TI/cd74hc283.pdf
 74x377 $TI/sn74hc377.pdf
 555 $TI/ne555.pdf
+28C64 https://ww1.microchip.com/downloads/en/DeviceDoc/doc0270.pdf
 LIST
