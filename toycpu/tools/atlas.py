@@ -15,7 +15,7 @@ ARGS = ap.parse_args()
 PROJ = os.path.join(ARGS.deck, 'project')
 
 # the overview's colours: amber parts remember (most change on clk), teal parts compute (output follows input)
-REMEMBER = ['pc', 'ir', 'areg', 'control', 'memory', 'buttons', 'display', 'clock', 'programmer']   # the programmer: its EEPROM holds the library
+REMEMBER = ['pc', 'ir', 'areg', 'control', 'memory', 'buttons', 'display', 'clock', 'programmer', 'eeprom']   # the programmer: its EEPROM holds the library
 # the loader is three muxes and a gate: its output follows its switches, so it computes
 COMPUTE = ['addrmux', 'amux', 'adder', 'zero', 'loader']
 LATCHES = ['srlatch', 'dlatch', 'dff']

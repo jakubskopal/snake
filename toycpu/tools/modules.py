@@ -118,6 +118,13 @@ if (!c6) {
   data = rom[c7 << 12 | p << 4 | cell];
 }
 write_n = c0 | c1 | pclk | c6;''',
+    'eeprom': r'''
+// on the programmer: ~CE~ = 0, ~WE~ = 1, ~OE~ = c6
+if (!~CE~ && !~OE~) io = rom[addr];   // read
+else io = Z;                          // let go
+// burning, in a TL866 (~WE~ low):
+// latch addr and data; then up to 10 ms:
+// rom[addr] = data;''',
     'control': r'''
 // at every rising clk edge:
 ex = !ex;                // EXECUTE, FETCH, ...
@@ -174,6 +181,9 @@ TT = {
                    [('0–63', 0, 0, 0, 'gets the splash'), ('64–127', 0, 1, 1, 'shows p, halts'),
                     ('128–191', 1, 0, 0, 'gets program p'), ('192', 1, 1, 1, 'runs program p')],
                    'The count waits at 64 until ~halted~ goes low, and stops at 192.'),
+    'eeprom': (['~CE~', '~OE~', '~WE~', 'the chip'],
+               [(1, 'x', 'x', 'off, lets go'), (0, 1, 1, 'lets go'), (0, 0, 1, 'reads: io = rom'), (0, 1, '↓', 'burns: rom = io')],
+               '↓ = a low pulse. The programmer never burns: ~WE~ is on +5 V.'),
     'clock': (['capacitor', 'out'], [('below ⅓ VCC', 1), ('in between', 'out (keeps)'), ('above ⅔ VCC', 0)], None),
     'control': (['step'] + list('①②③④⑤⑥⑦⑧⑨⑩⑪'),
                 [['FETCH'] + _wires(3, 6), ['LDA'] + _wires(1, 8), ['STA'] + _wires(1, star=5),
@@ -1087,7 +1097,8 @@ def programmer():
     r, ra, rb = resistor(860, 440, horizontal=True, label='220 Ω', color=PINK); b.append(r)
     b.append(wire(f'M{rb[0]} 440H940', PINK) + diode(940, 440, back=True, color=PINK) + wire('M980 440H1060', PINK, arrow=True))
     # the EEPROM
-    b.append(box(600, 560, 240, 190, None, None, AMB))
+    b.append('<a href="eeprom.svg">' + box(600, 560, 240, 190, None, None, AMB) + '</a>')
+    b.append('<a href="eeprom.svg">' + mono(720, 735, 'inside →', 14, PINK, 'middle', 700) + '</a>')
     b.append(ds('28C64', text(720, 650, '28C64' + WJ, 22, INK, HEAD, 'middle', 700, ULINE)) + mono(720, 676, 'the library', 16, DIM, 'middle'))
     b.append(wire('M560 380V590H596', AMB, arrow=True) + dot(560, 380, AMB) + wmark(578, 590, 4) + mono(608, 595, 'A0–3', 14, DIM))
     b.append(wire('M540 490V620H596', TXT, arrow=True) + wire('M470 490H540') + mono(608, 625, 'A12', 14, DIM))
@@ -1168,6 +1179,112 @@ def programmer():
     notes = notes + incode('programmer')
     return page('Programmer', [('', '555'), ' + ', ('2 × ', '74x161'), ' + ', ('', '74x27'), ' + ', ('', '74x00'), ' + ', ('', '28C64')],
                 'A boot loader on its own board: it keys a program in from an EEPROM for you.', ''.join(b), notes, H=H)
+
+
+# =============================================================== EEPROM (the programmer's 28C64)
+def gnd(x, y, color=TXT):
+    return wire(f'M{x} {y}V{y + 12}', color) + wire(f'M{x - 14} {y + 12}H{x + 14}M{x - 9} {y + 18}H{x + 9}M{x - 4} {y + 24}H{x + 4}', color)
+
+
+def fg_cell(cx, y, burned):
+    """A floating-gate transistor: control gate at cx, floating gate (amber) beside it, channel at cx + 24."""
+    s = wire(f'M{cx} {y - 22}V{y + 22}', TXT, 3.5)
+    s += f'<path d="M{cx + 11} {y - 22}V{y + 22}" stroke="{AMB}" stroke-width="5"/>'
+    s += wire(f'M{cx + 24} {y - 30}V{y + 30}', TXT, 3.5)
+    if burned:
+        for k in range(4):
+            s += f'<circle cx="{cx + 11}" cy="{y - 15 + k * 10}" r="3.2" fill="{BLUE}"/>'
+    return s
+
+
+@module
+def eeprom():
+    b = []
+    b.append(text(60, 200, 'The chip: 28 pins', 26, INK, HEAD, weight=700) + mono(330, 200, 'as the programmer wires it', 17, DIM))
+    X0, X1, Y0, Y1 = 180, 1120, 290, 370
+    sp = (X1 - X0) / 14
+    b.append(f'<rect x="{X0}" y="{Y0}" width="{X1 - X0}" height="{Y1 - Y0}" rx="6" fill="#15171B" stroke="{AMB}" stroke-width="2.5"/>'
+             + f'<path d="M{X0} {(Y0 + Y1) / 2 - 12}a12 12 0 0 1 0 24" fill="none" stroke="{AMB}" stroke-width="2.5"/>')
+    b.append(ds('28C64', text((X0 + X1) / 2, (Y0 + Y1) / 2 + 8, '28C64' + WJ, 22, INK, HEAD, 'middle', 700, ULINE)))
+    pins = {1: ('RDY', 'n.c.', DIM), 2: ('A12', 'c7', TXT), 3: ('A7', 'p3', RED), 4: ('A6', 'p2', RED), 5: ('A5', 'p1', RED),
+            6: ('A4', 'p0', RED), 7: ('A3', 'c5', AMB), 8: ('A2', 'c4', AMB), 9: ('A1', 'c3', AMB), 10: ('A0', 'c2', AMB),
+            11: ('I/O0', 'D0', AMB), 12: ('I/O1', 'D1', AMB), 13: ('I/O2', 'D2', AMB), 14: ('GND', '0 V', RED),
+            15: ('I/O3', 'D3', AMB), 16: ('I/O4', 'D4', AMB), 17: ('I/O5', 'D5', AMB), 18: ('I/O6', 'D6', AMB), 19: ('I/O7', 'D7', AMB),
+            20: ('CE', 'GND', PINK), 21: ('A10', 'p6', RED), 22: ('OE', 'c6', PINK), 23: ('A11', 'p7', RED), 24: ('A9', 'p5', RED),
+            25: ('A8', 'p4', RED), 26: ('NC', '', DIM), 27: ('WE', '+5 V', PINK), 28: ('VCC', '+5 V', GREEN)}
+    for k, (name, to, col) in pins.items():
+        bottom = k <= 14
+        x = X0 + sp * ((k - 1) if bottom else (28 - k)) + sp / 2
+        nm = ov(name) if name in ('CE', 'OE', 'WE') else name
+        if bottom:
+            b.append(wire(f'M{x:g} {Y1}V{Y1 + 22}', DIM, 5) + mono(x, Y1 - 10, str(k), 12, DIM, 'middle')
+                     + text(x, Y1 + 44, nm, 15, INK, MONO, 'middle', 700) + mono(x, Y1 + 66, to, 15, col, 'middle'))
+        else:
+            b.append(wire(f'M{x:g} {Y0 - 22}V{Y0}', DIM, 5) + mono(x, Y0 + 20, str(k), 12, DIM, 'middle')
+                     + text(x, Y0 - 34, nm, 15, INK, MONO, 'middle', 700) + mono(x, Y0 - 56, to, 15, col, 'middle'))
+    b.append(mono(X1 + 24, 262, 'c: the count', 15, AMB) + mono(X1 + 24, 284, 'p: SELECT', 15, RED)
+             + mono(X1 + 24, 306, 'D: diodes → J1', 15, AMB))
+    b.append('<a href="programmer.svg">' + text(X1 + 24, 340, '← the programmer', 16, PINK, SANS, weight=700) + '</a>')
+
+    # inside: one byte of 8192, two of its bits
+    y0 = 530
+    b.append(text(60, y0, 'Inside: one byte of 8192, two of its eight bits', 26, INK, HEAD, weight=700))
+    RW = y0 + 70
+    b.append(arrow_in(40, RW + 40, 136, 'A0–A12', DIM) + wmark(100, RW + 40, 13, side='down'))
+    b.append(box(140, RW + 5, 170, 70, 'row decoder', '13 → 8192 rows', TXT, tsize=19))
+    b.append(wire(f'M310 {RW + 40}H330V{RW}H1110', AMB) + mono(340, RW - 10, 'row k: 1 when the address is k', 16, AMB))
+    TY = RW + 150
+    for i, (cx, burned) in enumerate(((470, False), (790, True))):
+        b.append(wire(f'M{cx - 40} {RW}V{TY}H{cx}', AMB) + dot(cx - 40, RW, AMB))
+        b.append(fg_cell(cx, TY, burned))
+        bx = cx + 70
+        r, ra, rb = resistor(bx, RW + 18); b.append(r + mono(bx, RW + 12, '+5 V', 14, GREEN, 'middle'))
+        b.append(wire(f'M{bx} {RW + 78}V{TY - 28}H{cx + 24}') + dot(bx, RW + 96))
+        b.append(wire(f'M{cx + 24} {TY + 28}H{bx}V{TY + 56}') + gnd(bx, TY + 56))
+        g, gi, go = g_not(bx + 40, RW + 96); b.append(g + wire(f'M{bx} {RW + 96}H{bx + 40}'))
+        b.append(mono(bx + 6, RW + 130, 'bit line', 14, DIM))
+        gb, ib, ob, eb = g_buf(bx + 110, RW + 96, en_low=False); b.append(gb)
+        b.append(wire(f'M{go[0]} {RW + 96}H{ib[0][0]}'))
+        b.append(wire(f'M{ob[0]} {RW + 96}H{ob[0] + 20}V{TY + 150}', AMB, arrow=True)
+                 + text(ob[0] + 20, TY + 172, f'I/O{i}', 16, AMB, MONO, 'middle', 700))
+        b.append(wire(f'M{eb[0]} {TY + 110}V{eb[1]}', PINK) + dot(eb[0], TY + 110, PINK))
+    b.append(text(400, TY + 215, 'Bit 0, erased: no charge on its floating gate (amber). Row k on: it conducts, the bit line goes low, I/O0 reads 1.', 16, TXT, SANS)
+             + text(400, TY + 240, 'Bit 1, burned: electrons (blue) trapped there cancel the row. It stays off, the line stays high, I/O1 reads 0.', 16, TXT, SANS))
+    b.append(box(1150, RW + 40, 130, 200, None, None, DIM, dash='8 6') + mono(1215, RW + 130, '6 more:', 15, DIM, 'middle')
+             + mono(1215, RW + 152, 'I/O2–I/O7', 15, DIM, 'middle'))
+    # read enable: CE and OE both low
+    g, gi, go = g_nor(160, TY + 110); b.append(g)
+    b.append(label_in(gi[0][0], gi[0][1], ov('CE'), PINK) + label_in(gi[1][0], gi[1][1], ov('OE'), PINK))
+    b.append(wire(f'M{go[0]} {TY + 110}H{1000}', PINK) + mono(go[0] + 10, TY + 100, 'read', 16, PINK))
+    b.append(mono(60, TY + 160, ov('CE') + ' = GND, ' + ov('OE') + ' = c6:', 15, DIM) + mono(60, TY + 180, 'drives only while loading', 15, DIM))
+
+    # burning
+    y2 = TY + 320
+    b.append(text(60, y2, 'Burning a byte: in a TL866, never on the programmer', 26, INK, HEAD, weight=700))
+    steps = [('1  ' + ov('WE') + ' pulses low', ['the chip latches the', 'address and the byte']),
+             ('2  charge pump', ['about 15–20 V, made', 'from 5 V on the chip;', 'electrons tunnel through', 'a thin oxide, on or off', 'the floating gate']),
+             ('3  up to 10 ms', ['then it reads again;', 'until then I/O7 gives', 'the byte’s bit 7 flipped', '(DATA polling)'])]
+    for k, (h, lines) in enumerate(steps):
+        x = 60 + k * 420
+        b.append(box(x, y2 + 30, 380, 190, None, None, AMB if k != 1 else BLUE))
+        b.append(text(x + 20, y2 + 66, h, 19, INK, MONO, weight=700))
+        for j, ln in enumerate(lines):
+            b.append(mono(x + 20, y2 + 100 + j * 22, ln, 16, TXT))
+        if k < 2:
+            b.append(wire(f'M{x + 380} {y2 + 125}H{x + 416}', DIM, arrow=True))
+    H = y2 + 260
+
+    notes = ['# How it works',
+             'An **EEPROM** is memory that keeps its bytes with the power off, for ten years or more. The programmer’s **library** lives here: every splash and every program, 8 KB.',
+             'Each bit is one **floating-gate transistor**. Its control gate is on the row wire; under it sits a second gate wired to nothing, sealed in insulating oxide. Electrons put there stay there.',
+             '**Reading** is quick, about 150 ns. The address picks a row; each transistor in it either conducts and pulls its bit line low, or stays off and leaves the line high. An inverter and a tri-state buffer put the bit on its I/O pin while ~CE~ and ~OE~ are both low.',
+             'An **erased** cell has no charge, conducts and reads 1: a blank chip reads FF. Charge on the floating gate cancels the row voltage, so the cell stays off and reads 0.',
+             '**Burning** is slow: about 15–20 V, made on the chip, pushes electrons through the thin oxide by tunnelling, up to 10 ms a write (64 bytes at once in page mode). The oxide wears: about 100,000 writes per cell. Reading never wears it.',
+             'Drawn here as one row per byte, like the RAM page. The real chip folds its 65,536 cells into a square of rows and columns, and a column mux picks 8 of each row: the same idea, shorter wires.',
+             '**On the programmer** ~WE~ is tied to +5 V, so it only reads. ~CE~ is on ground, and ~OE~ = c6 lets it drive the data lines only while the programmer is loading. A0–A3 are the cell, A4–A11 SELECT, A12 splash or program.']
+    notes = notes + incode('eeprom')
+    return page('EEPROM', [('', '28C64')], 'The programmer’s library: 8192 bytes that stay when the power goes off.',
+                ''.join(b), notes, H=H, back=('programmer.svg', '← programmer'))
 
 
 # =============================================================== Control
