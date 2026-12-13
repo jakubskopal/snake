@@ -569,3 +569,51 @@ def resistor(x, y, horizontal=False, label=None, color=TXT):
     s = wire(d, color)
     if label: s += mono(x + 14, y + 34, label, 16, DIM)
     return s, (x, y), (x, y + 60)
+
+
+# ---------------------------------------------------------------- rabbit holes
+# How deep each page goes, marked 🐇Ⅰ to 🐇Ⅴ beside its title (drawings, slides, the atlas).
+# Keys are the atlas's topic ids; every gate page (modules/gates/...) is Ⅳ.
+RH_NUM = ['', 'Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ', 'Ⅴ']
+RH_COL = ['', GREEN, BLUE, AMB, RED, PINK]
+RH_WHAT = ['', 'RAM and instructions', 'decoding, the controller, the chips', 'gates', 'transistors',
+           'the whole loop: an instruction from fetch to execute']
+RABBIT = {
+    **{f'slide/{s}': 1 for s in ('loop', 'state', 'encoding', 'isa', 'program', 'emulator')},
+    'modules/memory': 1, 'emulator': 1,
+    **{f'slide/{s}': 2 for s in ('chips', 'datapath', 'control', 'display', 'buttons', 'verilog')},
+    **{f'modules/{m}': 2 for m in ('pc', 'ir', 'areg', 'addrmux', 'amux', 'adder', 'zero', 'buttons', 'display', 'clock',
+                                   'control', 'loader', 'programmer', 'eeprom',
+                                   'board', 'board-wires', 'board-loader', 'board-loader-wires')},
+    'wiring': 2, 'wiring-loader': 2,
+    'slide/gates': 3, 'modules/srlatch': 3, 'modules/dlatch': 3, 'modules/dff': 3,
+    'slide/execute': 5, 'slide/sim': 5, 'datapath-control': 5,
+}
+
+
+def rabbit(tid):
+    """The rabbit hole of a topic id, 1-5, or 0 for none."""
+    return 4 if tid.startswith('modules/gates/') else RABBIT.get(tid, 0)
+
+
+def _title_w(t, size):
+    """Rough width of a bold Space Grotesk title."""
+    w = 0
+    for c in t:
+        w += .3 if c in "iljftrI .,:'’()" else .85 if c in 'mwMW' else .7 if c.isupper() or c.isdigit() else .56
+    return w * size
+
+
+def rabbit_mark(svg, tid):
+    """Put the 🐇 pill right of the drawing's 44 px title (again, if it is there already)."""
+    svg = re.sub(r'<g class="rh">.*?</g>', '', svg)
+    n = rabbit(tid)
+    m = re.search(r'<text x="([-\d.]+)" y="([-\d.]+)"[^>]*font-size="44"[^>]*>(.*?)</text>', svg)
+    if not n or not m:
+        return svg
+    x = float(m.group(1)) + _title_w(html.unescape(re.sub(r'<[^>]+>', '', m.group(3))), 44) + 22
+    y = float(m.group(2)) - 15
+    pill = (f'<g class="rh"><title>Rabbit hole {RH_NUM[n]}: {RH_WHAT[n]}</title>'
+            f'<rect x="{x:g}" y="{y - 21:g}" width="92" height="42" rx="21" fill="{BOX}" stroke="{RH_COL[n]}" stroke-width="2.5"/>'
+            f'<text x="{x + 46:g}" y="{y + 9:g}" font-family="{SANS}" font-size="25" fill="{INK}" text-anchor="middle">🐇{RH_NUM[n]}</text></g>')
+    return svg[:m.end()] + pill + svg[m.end():]

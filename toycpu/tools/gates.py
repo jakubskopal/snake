@@ -508,7 +508,7 @@ def render(name):
     notes = COMMON + g['notes'] + TAIL
     svg, y = page(g['title'], g['chips'], g['sub'], big + minis, notes, back=('../../datapath-control.svg', '← whole CPU'))
     os.makedirs(OUT, exist_ok=True)
-    open(os.path.join(OUT, name + '.svg'), 'w').write(svg)
+    open(os.path.join(OUT, name + '.svg'), 'w').write(rabbit_mark(svg, 'modules/gates/' + name))
     print(name, 'notes end y', round(y))
 
 

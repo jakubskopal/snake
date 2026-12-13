@@ -166,3 +166,5 @@ td.mn{color:#3A4150;white-space:nowrap}
 a.file{color:inherit;text-decoration:none;border-bottom:2px solid #E879A6}
 .eyebrow a.file{color:#E879A6}
 .cnt{font-family:'JetBrains Mono','Courier New',monospace;font-weight:700;color:#FF6B5E;font-size:.6em;margin-right:2px}
+.rh{display:inline-block;margin-left:.45em;padding:.06em .5em .1em;border:3px solid;border-radius:999px;font-family:Inter,Arial,sans-serif;font-size:.42em;font-weight:600;letter-spacing:0;line-height:1.2;vertical-align:.3em;white-space:nowrap}
+.rh1{border-color:#7BD88F}.rh2{border-color:#6CB6FF}.rh3{border-color:#F2A93B}.rh4{border-color:#FF6B5E}.rh5{border-color:#E879A6}

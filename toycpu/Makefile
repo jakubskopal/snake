@@ -4,7 +4,8 @@
 #   make         run the example programs and check what they show
 #   make board   the same programs on the board's wiring, before and with the loader (board/*.v)
 #   make programmer   the programmer (programmer/) boots programs from its EEPROM into that board
-#   make pages   regenerate deck/project/modules/*.svg and the encyclopaedia (deck/project/atlas.html) from tools/
+#   make pages   regenerate deck/project/modules/*.svg and the encyclopaedia (deck/project/atlas.html) from tools/,
+#                and the 🐇 rabbit-hole marks on every page (levels in tools/modlib.py, RABBIT)
 #   make clean
 
 # What countdown.hex shows: FF FE FD ... 01 00, as one hex string.
@@ -37,6 +38,7 @@ pages:
 	python3 tools/board.py --deck deck --stage loader
 	python3 tools/wiring.py --deck deck --stage base --verilog board/board_cpu.v
 	python3 tools/wiring.py --deck deck --stage loader --verilog board/board_cpu_loader.v
+	python3 tools/rabbit.py --deck deck
 	python3 tools/atlas.py --deck deck
 
 clean:

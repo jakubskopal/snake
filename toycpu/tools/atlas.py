@@ -7,7 +7,7 @@ so run it after modules.py and gates.py.
 """
 import argparse, html, json, os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from modlib import MN
+from modlib import MN, RH_NUM, RH_COL, RH_WHAT, rabbit
 
 ap = argparse.ArgumentParser()
 ap.add_argument('--deck', required=True)
@@ -45,6 +45,7 @@ def svg_chips(path):
 
 def slide_title(sid):
     s = open(os.path.join(ARGS.deck, 'slides', sid + '.html'), encoding='utf-8').read()
+    s = re.sub(r'<span class="rh[^"]*"[^>]*>[^<]*</span>', '', s)   # its rabbit-hole mark: shown apart
     m = re.search(r'<h[12][^>]*>(.*?)</h[12]>', s, re.S)
     return html.unescape(re.sub(r'<[^>]+>', '', m.group(1))).strip() if m else sid
 
@@ -71,6 +72,10 @@ topics += [{'id': 'modules/' + m, 'group': grp, 'gc': gc, 'title': svg_title(f'm
                                ('Parts that compute', '#4FB3A9', COMPUTE)) for m in ms]
 topics += [{'id': 'modules/' + m, 'group': 'Latches and flip-flops', 'title': svg_title(f'modules/{m}.svg'), 'chips': svg_chips(f'modules/{m}.svg')} for m in LATCHES]
 topics += [{'id': 'modules/gates/' + g, 'group': 'Gates, transistor by transistor', 'title': svg_title(f'modules/gates/{g}.svg'), 'chips': svg_chips(f'modules/gates/{g}.svg')} for g in GATES]
+for t in topics:
+    if rabbit(t['id']):
+        t['rh'] = rabbit(t['id'])
+RHJS = json.dumps({'num': RH_NUM, 'col': RH_COL, 'what': RH_WHAT}, ensure_ascii=False)
 fonts = ''.join(f'<link rel="stylesheet" href="{f["href"]}">' for f in deck['faces'].values())
 
 PAGE = r'''<!DOCTYPE html>
@@ -100,6 +105,7 @@ nav .grp.shut .items { display: none; }
 nav a.t { display: block; padding: 5px 16px 5px 20px; color: var(--txt); text-decoration: none; border-left: 3px solid transparent; }
 nav a.t:hover { background: #262E40; color: var(--ink); }
 nav a.t .c { display: block; font: 12px 'JetBrains Mono', 'Courier New', monospace; color: #4FB3A9; margin-top: 1px; }
+nav a.t .rh { display: inline-block; margin-left: 6px; padding: 0 7px; border: 2px solid; border-radius: 999px; font-size: 11px; line-height: 16px; white-space: nowrap; vertical-align: 1px; }
 nav a.t.cur { border-left-color: var(--pink); background: #2A2234; color: var(--ink); }
 nav a.t.sl { padding: 8px 16px 8px 28px; font-size: 13px; }
 nav a.t .th { display: block; width: 236px; height: 133px; overflow: hidden; border-radius: 4px; margin-bottom: 5px; background: #F4F1EA; outline: 2px solid transparent; outline-offset: 2px; }
@@ -151,6 +157,7 @@ body.slidemode .zonly { display: none !important; }
 </div>
 <script>
 const TOPICS = __TOPICS__;
+const RH = __RH__;   // rabbit holes: numeral, colour, what each one is
 const $ = s => document.querySelector(s);
 const app = $('#app'), stage = $('#stage'), zoomer = $('#zoomer'), frame = $('#slide');
 let cur = null, svgEl = null, W = 0, H = 0, k = 1, tx = 0, ty = 0, fitK = 1;
@@ -166,7 +173,8 @@ function buildList(filter) {
     let g = groups[groups.length - 1];
     if (!g || g.name !== t.group) groups.push(g = { name: t.group, gc: t.gc, items: '' , n: 0 });
     g.n++;
-    g.items += `<a class="t${t.n ? ' sl' : ''}" href="#${t.id}" data-id="${t.id}"${t.n ? ` data-n="${t.n}"` : ''}>${t.title.replace(/&/g, '&amp;').replace(/</g, '&lt;')}${chips ? `<span class="c">${chips}</span>` : ''}</a>`;
+    const rh = t.rh ? `<span class="rh" style="border-color:${RH.col[t.rh]}" title="Rabbit hole ${RH.num[t.rh]}: ${RH.what[t.rh]}">🐇${RH.num[t.rh]}</span>` : '';
+    g.items += `<a class="t${t.n ? ' sl' : ''}" href="#${t.id}" data-id="${t.id}"${t.n ? ` data-n="${t.n}"` : ''}>${t.title.replace(/&/g, '&amp;').replace(/</g, '&lt;')}${rh}${chips ? `<span class="c">${chips}</span>` : ''}</a>`;
   }
   $('#list').innerHTML = groups.map(g => {
     const shut = !f && !openGroups.has(g.name);
@@ -362,6 +370,6 @@ route();
 </html>
 '''
 
-out = PAGE.replace('__TOPICS__', json.dumps(topics, ensure_ascii=False)).replace('__FONTS__', fonts)
+out = PAGE.replace('__TOPICS__', json.dumps(topics, ensure_ascii=False)).replace('__FONTS__', fonts).replace('__RH__', RHJS)
 open(os.path.join(PROJ, 'atlas.html'), 'w', encoding='utf-8').write(out)
 print('atlas:', len(topics), 'topics')

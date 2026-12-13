@@ -1414,5 +1414,6 @@ if __name__ == '__main__':
         if only and name not in only:
             continue
         svg, y = fn()
-        open(os.path.join(OUT, f"{name.removesuffix('_page')}.svg"), 'w').write(svg)
+        stem = name.removesuffix('_page')
+        open(os.path.join(OUT, f"{stem}.svg"), 'w').write(rabbit_mark(svg, 'modules/' + stem))
         print(name, 'notes end y', int(y))

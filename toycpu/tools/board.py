@@ -325,7 +325,7 @@ def main():
                              (True, STEM + '-wires', 'Every wire of the wiring list, straight from pin to pin, as if you could see through the board.')):
         svg, y = page(title, [f'{len(N.CHIPS)} chips on one perfboard, to scale'], sub, draw(wired), NOTES, H=1150)
         os.makedirs(OUT, exist_ok=True)
-        open(os.path.join(OUT, name + '.svg'), 'w').write(svg)
+        open(os.path.join(OUT, name + '.svg'), 'w').write(rabbit_mark(svg, 'modules/' + name))
         print(name, 'notes end y', round(y))
 
 
