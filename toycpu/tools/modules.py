@@ -102,8 +102,45 @@ if (ex && op==HLT) halted = 1;   // clk stops''',
 }
 
 
+# Each page's truth table: (header, rows, footnote). ↑ = rising clock edge, x = 0 or 1.
+_K = '\u2191'
+_C = [_K, 'no ' + _K]
+def _wires(*on, star=None):
+    r = ['·'] * 11
+    for k in on: r[k - 1] = 1
+    if star: r[star - 1] = '1*'
+    return r
+TT = {
+    'memory': (['~CS~', '~WE~', 'the RAM'], [(1, 'x', 'lets go of the lines'), (0, 0, 'writes data'), (0, 1, 'reads: data = mem')], 'x = 0 or 1'),
+    'addrmux': (['execute', 'addr'], [(0, 'pc'), (1, 'n')], None),
+    'amux': (['add_or_sub', 'a_in'], [(0, 'data'), (1, 'sum')], None),
+    'ir': (['clk', '~E~', 'ir becomes'], [(_C[0], 0, 'data'), (_C[0], 1, 'ir (keeps)'), (_C[1], 'x', 'ir (keeps)')], '↑ = rising edge, x = 0 or 1'),
+    'areg': (['clk', '~E~', 'a becomes'], [(_C[0], 0, 'a_in'), (_C[0], 1, 'a (keeps)'), (_C[1], 'x', 'a (keeps)')], '↑ = rising edge, x = 0 or 1'),
+    'pc': (['clk', '~LOAD~', 'enp & ent', 'pc becomes'],
+           [(_C[0], 0, 'x', 'n'), (_C[0], 1, 1, 'pc + 1'), (_C[0], 1, 0, 'pc (keeps)'), (_C[1], 'x', 'x', 'pc (keeps)')],
+           '↑ = rising edge, x = 0 or 1'),
+    'dff': (['clk', 'd', 'q becomes'], [(_C[0], 0, 0), (_C[0], 1, 1), (_C[1], 'x', 'q (keeps)')], '↑ = rising edge, x = 0 or 1'),
+    'adder': (['a', 'b', 'c', 's', 'c out'],
+              [(a, b, c, a ^ b ^ c, (a & b) | ((a ^ b) & c)) for a in (0, 1) for b in (0, 1) for c in (0, 1)],
+              'One bit: b = m ^ sub, c comes from the bit below, c out goes to the bit above.'),
+    'zero': (['a', 'Z'], [('00000000', 1), ('any other', 0)], None),
+    'buttons': (['~PRE~', '~CLR~', '~BTN~', 'b0 becomes'],
+                [(0, 1, 'x', 1), (1, 0, 'x', 0), (1, 1, _K, 0), (1, 1, 'no ' + _K, 'b0 (keeps)')],
+                '~PRE~ low = RED pressed. ↑ = ~BTN~ rises, at the end of BTN.'),
+    'display': (['~LE~', 'd becomes'], [(0, 'a'), (1, 'd (keeps)')], None),
+    'clock': (['capacitor', 'out'], [('below ⅓ VCC', 1), ('in between', 'out (keeps)'), ('above ⅔ VCC', 0)], None),
+    'control': (['step'] + list('①②③④⑤⑥⑦⑧⑨⑩⑪'),
+                [['FETCH'] + _wires(3, 6), ['LDA'] + _wires(1, 8), ['STA'] + _wires(1, star=5),
+                 ['ADD'] + _wires(1, 7, 8), ['SUB'] + _wires(1, 7, 8, 10), ['JMP'] + _wires(1, 2),
+                 ['JZ, Z=0'] + _wires(1), ['JZ, Z=1'] + _wires(1, 2), ['DSP'] + _wires(1, 9),
+                 ['BTN'] + _wires(1, 4, 8, 11), ['HLT'] + _wires(1)],
+                '1 = on, · = off. Every step but FETCH is EXECUTE. * only while clk = 0. HLT also stops the clock.'),
+}
+
+
 def incode(name):
-    return ['# In C', '```' + CODE[name]]
+    head = '# Which wires each step turns on' if name == 'control' else '# Truth table'
+    return [head, ('table',) + TT[name], '# In C', '```' + CODE[name]]
 
 
 def module(fn):
@@ -248,7 +285,7 @@ def addrmux():
              'A multiplexer is a switch made of gates: **Y = A & !S | B & S**. When S is 0 the top AND passes A and the bottom one is shut; when S is 1 it is the other way round. The OR joins the two.',
              'Here A is the **PC** and B is the **operand n** from the IR. S is wire ① from Control, which is simply the EXECUTE flip-flop: in FETCH the memory sees the PC, in EXECUTE it sees n.',
              'One 74x157 has four of these bits with a shared S, exactly the 4 address bits we need. Its enable ~G~ is tied to ground, so it is always on.',
-             'There is no clock here: the output follows the inputs a few nanoseconds later. Gates compute; only flip-flops and latches remember.']
+             '@clock There is no clock here: the output follows the inputs a few nanoseconds later. Gates compute; only flip-flops and latches remember.']
     notes = notes + incode('addrmux')
     return page('Address mux', [('', '74x157')], 'Picks where the memory address comes from: the PC or the operand.', body, notes)
 
@@ -516,7 +553,7 @@ def adder():
              'A **full adder** adds three bits: a, b and the carry from the bit below. The sum bit is **a ^ b ^ c** (two XORs, ^ is XOR), and it carries when at least two inputs are 1: **a & b | (a ^ b) & c**.',
              'Eight full adders in a chain add two 8-bit numbers. One 74x283 is four of them; two chips make eight, the first one’s carry out feeding the second one’s carry in. (Inside, the chip computes its carries with faster look-ahead logic, but the result is the same.)',
              '**Subtraction** reuses the adder: a − m = a + (inverted m) + 1. With wire ⑩ SUB = 1, each 74x86 XOR flips its m bit, and SUB also goes into the first carry in, giving the + 1. With SUB = 0 the XORs pass m unchanged and it adds.',
-                'There is no clock: the sum is always there, a few tens of nanoseconds after a or m change. Only ADD and SUB let A store it.']
+                '@clock There is no clock: the sum is always there, a few tens of nanoseconds after a or m change. Only ADD and SUB let A store it.']
     notes = notes + incode('adder')
     return page('Adder', [('2 × ', '74x283'), ' + ', ('2 × ', '74x86')], 'Always computing a + m, or a − m when SUB is on.', ''.join(b), notes)
 
@@ -550,7 +587,7 @@ def zero():
              'A **NOR** gate gives 1 only when both its inputs are 0. One 74x02 has four of them, so each checks a pair of bits: a0 and a1, a2 and a3, and so on.',
              'A **4-input AND** gives 1 only when all four NORs say “both zero”. That is Z.',
              'Control uses Z for JZ: wire ② loads the PC only when the instruction is JZ and Z = 1.',
-             'No clock: Z follows A continuously. The 74x21 has a second 4-input AND gate that stays unused.']
+             '@clock No clock: Z follows A continuously. The 74x21 has a second 4-input AND gate that stays unused.']
     notes = notes + incode('zero')
     return page('A = 0 ? (zero detector)', [('', '74x02'), ' + ', ('', '74x21')], 'One wire that says whether A is zero.', ''.join(b), notes)
 

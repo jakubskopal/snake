@@ -412,6 +412,51 @@ def defs():
     return f'<defs>{m}</defs>'
 
 
+def _sub_mn(t):
+    return re.sub(r'\b(74x\d+|DM9368)\b', lambda k: f'{k.group(1)}{WJ} ({MN[k.group(1)]})', t)
+
+
+def no_clock_icon(cx, cy, r=19):
+    """A clock face struck through: this part has no clock, it just follows its inputs."""
+    return (f'<circle cx="{cx:g}" cy="{cy:g}" r="{r}" fill="none" stroke="{AMB}" stroke-width="3"/>'
+            f'<path d="M{cx:g} {cy - r + 6:g}V{cy:g}H{cx + r - 8:g}" fill="none" stroke="{AMB}" stroke-width="3" stroke-linecap="round"/>'
+            f'<path d="M{cx - r - 3:g} {cy + r + 3:g}L{cx + r + 3:g} {cy - r - 3:g}" stroke="{PINK}" stroke-width="3.5" stroke-linecap="round"/>')
+
+
+def _cell(t):
+    """Table cell text: escaped, ~X~ is an overbar."""
+    segs = esc(str(t)).split('~')
+    return ''.join(ov(sg) if k % 2 else sg for k, sg in enumerate(segs))
+
+
+def truth_table(x, y, header, rows, foot=None, size=18):
+    """A truth table, top-left at (x, y - 26). 1 is green, 0 red; x, · and words like keeps are dim."""
+    CH, RH = size * 0.6, 30
+    plain = lambda v: len(str(v).replace('~', ''))
+    cw = [max(plain(c) for c in col) * CH + 26 for col in zip(header, *rows)]
+    tw = sum(cw)
+    th = (len(rows) + 1) * RH + 16
+    top = y - 26
+    o = [f'<rect x="{x:g}" y="{top:g}" width="{tw:g}" height="{th:g}" rx="8" fill="{BOX}" stroke="#2A3244" stroke-width="2"/>',
+         f'<path d="M{x + 8:g} {top + RH + 6:g}H{x + tw - 8:g}" stroke="#2A3244" stroke-width="2"/>']
+    VC = {1: GREEN, 0: RED}
+    cx = x
+    for j, w in enumerate(cw):
+        if 0 < j:
+            o.append(f'<path d="M{cx:g} {top + 8:g}V{top + th - 8:g}" stroke="#2A3244" stroke-width="1"/>')
+        o.append(text(cx + w / 2, y, _cell(header[j]), size, INK, MONO, 'middle', 700))
+        for r, row in enumerate(rows):
+            v = row[j]
+            col = GREEN if v == '1*' else VC.get(v, DIM if str(v) in ('x', '·', '–') or 'keeps' in str(v) else TXT)
+            o.append(text(cx + w / 2, y + RH * (r + 1) + 4, _cell(v), size, col, MONO, 'middle', 700 if v in (0, 1) else None))
+        cx += w
+    y = top + th
+    if foot:
+        frag, y2 = para(x + 14, y + 26, foot, width=46, size=17, fill=DIM)
+        o.append(frag); return ''.join(o), y2
+    return ''.join(o), y + 26
+
+
 def page(title, chips_line, sub, body, notes, W=1920, H=1080, notes_x=1340, back=('../datapath-control.svg', '← whole CPU')):
     """Whole SVG: header, diagram body, notes column, back link."""
     s = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}">',
@@ -430,7 +475,7 @@ def page(title, chips_line, sub, body, notes, W=1920, H=1080, notes_x=1340, back
     s.append(body)
     y = 200
     for t in notes:
-        if t.startswith('```'):  # a code block: monospace lines, spaces kept, ~X~ is an overbar
+        if isinstance(t, str) and t.startswith('```'):  # a code block: monospace lines, spaces kept, ~X~ is an overbar
             lines = t[3:].strip('\n').split('\n')
             # trailing // comments line up in one column (lines too long for it keep two spaces)
             plain = lambda u: len(u.replace('~', ''))
@@ -455,11 +500,21 @@ def page(title, chips_line, sub, body, notes, W=1920, H=1080, notes_x=1340, back
                 s.append(f'<text y="{y + i * 25:g}" font-family="{MONO}" font-size="16" fill="{INK}" xml:space="preserve" style="white-space:pre">{"".join(pieces)}</text>')
             y += len(lines) * 25 + 24
             continue
+        if isinstance(t, tuple):  # ('table', header, rows, footnote): a truth table, 1 green, 0 red
+            frag, y = truth_table(notes_x - 14, y, t[1], t[2], t[3] if len(t) > 3 else None)
+            s.append(frag); y += 30
+            continue
         if t.startswith('#'):
             s.append(text(notes_x, y, esc(t[1:].strip()), 26, INK, HEAD, weight=700)); y += 40
             continue
-        import re as _re
-        t = _re.sub(r'\b(74x\d+|DM9368)\b', lambda k: f'{k.group(1)}{WJ} ({MN[k.group(1)]})', t)
+        if t.startswith('@clock '):  # a callout: no clock here, it just follows its inputs
+            t = _sub_mn(t[7:])
+            frag, y2 = para(notes_x + 58, y, t, width=int((W - 60 - notes_x - 58) / 11.2))
+            s.append(f'<rect x="{notes_x - 14}" y="{y - 30}" width="{W - 60 - notes_x + 28}" height="{y2 - y + 28}" rx="8" fill="#2A2416" stroke="{AMB}" stroke-width="2"/>')
+            s.append(no_clock_icon(notes_x + 20, y - 30 + (y2 - y + 28) / 2))
+            s.append(frag); y = y2 + 24
+            continue
+        t = _sub_mn(t)
         frag, y = para(notes_x, y, t, width=int((W - 60 - notes_x) / 11.2))
         s.append(frag); y += 14
     if y + 30 > H:  # the notes run past the bottom: make the page taller
