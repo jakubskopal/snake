@@ -101,6 +101,10 @@ nav a.t { display: block; padding: 5px 16px 5px 20px; color: var(--txt); text-de
 nav a.t:hover { background: #262E40; color: var(--ink); }
 nav a.t .c { display: block; font: 12px 'JetBrains Mono', 'Courier New', monospace; color: #4FB3A9; margin-top: 1px; }
 nav a.t.cur { border-left-color: var(--pink); background: #2A2234; color: var(--ink); }
+nav a.t.sl { padding: 8px 16px 8px 28px; font-size: 13px; }
+nav a.t .th { display: block; width: 236px; height: 133px; overflow: hidden; border-radius: 4px; margin-bottom: 5px; background: #F4F1EA; outline: 2px solid transparent; outline-offset: 2px; }
+nav a.t.sl:hover .th { outline-color: #4FB3A9; }
+nav a.t.cur .th { outline-color: var(--pink); }
 main { position: relative; overflow: hidden; }
 #stage { position: absolute; inset: 0; overflow: hidden; cursor: grab; touch-action: none; }
 #stage.drag { cursor: grabbing; }
@@ -162,12 +166,13 @@ function buildList(filter) {
     let g = groups[groups.length - 1];
     if (!g || g.name !== t.group) groups.push(g = { name: t.group, gc: t.gc, items: '' , n: 0 });
     g.n++;
-    g.items += `<a class="t" href="#${t.id}" data-id="${t.id}">${t.title.replace(/&/g, '&amp;').replace(/</g, '&lt;')}${chips ? `<span class="c">${chips}</span>` : ''}</a>`;
+    g.items += `<a class="t${t.n ? ' sl' : ''}" href="#${t.id}" data-id="${t.id}"${t.n ? ` data-n="${t.n}"` : ''}>${t.title.replace(/&/g, '&amp;').replace(/</g, '&lt;')}${chips ? `<span class="c">${chips}</span>` : ''}</a>`;
   }
   $('#list').innerHTML = groups.map(g => {
     const shut = !f && !openGroups.has(g.name);
     return `<div class="grp${shut ? ' shut' : ''}" data-g="${g.name}"><h2${g.gc ? ` style="color:${g.gc}"` : ''}><span class="car">▾</span>${g.name}<span class="n">${g.n}</span></h2><div class="items">${g.items}</div></div>`;
   }).join('');
+  if (typeof placeThumbs === 'function') placeThumbs();
   mark();
 }
 $('#list').addEventListener('click', e => {
@@ -215,9 +220,12 @@ async function show(t) {
   if (t.n || t.page) {
     document.body.classList.add('slidemode');
     stage.style.display = 'none'; frame.style.display = 'block';
-    const src = t.page || '../index.html#' + t.n;
-    if (frame.getAttribute('src') !== src) frame.setAttribute('src', src);
-    $('#raw').href = src;
+    const src = t.page || '../index.html?embed#' + t.n;
+    // the deck is already loaded: just move it to the slide, no reload
+    if (t.n && /index\.html\?embed#/.test(frame.getAttribute('src') || '') && frame.contentWindow) {
+      if (frame.contentWindow.location.hash !== '#' + t.n) frame.contentWindow.location.hash = '#' + t.n;
+    } else if (frame.getAttribute('src') !== src) frame.setAttribute('src', src);
+    $('#raw').href = t.page || '../index.html#' + t.n;
     return;
   }
   document.body.classList.remove('slidemode');
@@ -298,6 +306,32 @@ frame.addEventListener('load', () => {
     if (id) { e.preventDefault(); location.hash = id; }
   }, true);
 });
+
+// the deck says which slide it shows (its own arrows, clicks and keys): follow it here
+addEventListener('message', e => {
+  const n = e.data && e.data.deckSlide;
+  if (!n || e.source !== frame.contentWindow || !cur || !cur.n || cur.n === n) return;
+  const t = TOPICS.find(t => t.n === n); if (!t) return;
+  history.replaceState(null, '', '#' + t.id);
+  frame.setAttribute('src', '../index.html?embed#' + n);   // what the frame shows now, without reloading it
+  cur = t; mark(); $('#title').textContent = t.title; document.title = t.title + ' · Toy CPU encyclopaedia';
+  $('#raw').href = '../index.html#' + n;
+});
+
+// ---- slide thumbnails in the sidebar: each slide drawn small in its own shadow root with the deck's styles
+const SLIDES = {};
+const thumbs = fetch('../deck.json').then(r => r.json()).then(d => Promise.all(d.order.map(id => fetch('../slides/' + id + '.html').then(r => r.text()))))
+  .then(hs => hs.forEach((h, n) => {
+    const box = document.createElement('span'); box.className = 'th';
+    const root = box.attachShadow({ mode: 'open' });
+    root.innerHTML = `<link rel="stylesheet" href="../deck.css"><style>:host{display:block}.m{width:1920px;height:1080px;transform:scale(${THW / 1920});transform-origin:0 0;pointer-events:none}.m>section{width:1920px;height:1080px;box-sizing:border-box;position:relative;overflow:hidden}aside{display:none}*,*::before,*::after{animation:none!important;transition:none!important}</style><div class="m">${h}</div>`;
+    SLIDES[n + 1] = box;
+  })).then(placeThumbs);
+const THW = 236;
+function placeThumbs() {
+  document.querySelectorAll('nav a.t[data-n]').forEach(a => { const b = SLIDES[a.dataset.n]; if (b) a.prepend(b); });
+  const c = document.querySelector('nav a.t.cur'); if (c) c.scrollIntoView({ block: 'nearest' });
+}
 
 // ---- buttons and keys
 function step(d) {

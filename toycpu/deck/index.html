@@ -29,6 +29,7 @@ body:hover #bar,#bar:focus-within{opacity:1}
 /* slide strip */
 #thumbs{position:fixed;left:0;top:0;bottom:0;width:224px;overflow-y:auto;background:#12161F;border-right:1px solid #2A3346;padding:10px 0 60px;box-sizing:border-box;display:none}
 body.strip #thumbs{display:block}
+body.embed #tbtn{display:none}
 .thumb{position:relative;width:192px;height:108px;margin:0 auto 10px;border-radius:4px;overflow:hidden;cursor:pointer;outline:2px solid transparent;outline-offset:2px;background:#F4F1EA}
 .thumb.cur{outline-color:#F2A93B}
 .thumb:hover{outline-color:#4FB3A9}
@@ -79,6 +80,10 @@ body.shownotes #notes{display:block}
   const html = await Promise.all(deck.order.map(id =>
     fetch('slides/' + id + '.html').then(r => r.text())));
   let i = 0;
+  // Inside the encyclopaedia (?embed) its sidebar lists the slides, so the
+  // strip stays hidden and every slide change is reported to the page around it.
+  const embed = new URLSearchParams(location.search).has('embed');
+  if (embed) document.body.classList.add('embed');
   const titles = html.map(h => { const d = document.createElement('div'); d.innerHTML = h; return (d.querySelector('h1,h2') || {}).textContent || ''; });
 
   // A copy of slide n for a thumbnail or a window. Its ids get a prefix so
@@ -106,8 +111,9 @@ body.shownotes #notes{display:block}
     t.onclick = e => { if (e.target.closest('.star')) toggleMark(n); else show(n); };
     thumbs.appendChild(t);
   });
-  if (localStorage.getItem('deck-strip') !== '0' && innerWidth >= 900) document.body.classList.add('strip');
+  if (!embed && localStorage.getItem('deck-strip') !== '0' && innerWidth >= 900) document.body.classList.add('strip');
   function toggleStrip() {
+    if (embed) return;
     document.body.classList.toggle('strip');
     localStorage.setItem('deck-strip', document.body.classList.contains('strip') ? '1' : '0');
     fit();
@@ -187,6 +193,7 @@ body.shownotes #notes{display:block}
     notes.textContent = aside ? aside.textContent : '';
     pos.textContent = `${i + 1} / ${html.length}`;
     history.replaceState(null, '', '#' + (i + 1));
+    if (embed) parent.postMessage({ deckSlide: i + 1 }, '*');
     thumbs.querySelectorAll('.thumb').forEach((t, n) => t.classList.toggle('cur', n === i));
     if (document.body.classList.contains('strip')) thumbs.children[i].scrollIntoView({ block: 'nearest' });
     drawMarks();
