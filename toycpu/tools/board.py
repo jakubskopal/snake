@@ -1,8 +1,10 @@
 """The whole CPU laid out on one perfboard, to scale: where each of its chips goes.
 
-    python3 board.py --deck deck
+    python3 board.py --deck deck --stage base     # board.svg, board-wires.svg: the CPU alone
+    python3 board.py --deck deck --stage loader   # board-loader.svg, board-loader-wires.svg: with the program loader
 
-Writes deck/project/modules/board.svg. One hole = 2.54 mm (0.1 inch).
+Writes deck/project/modules/. One hole = 2.54 mm (0.1 inch). The two stages are linked
+to each other: the first leaves room for a loader, the second fills it.
 """
 import os, re, sys, argparse
 sys.path.insert(0, os.path.dirname(__file__))
@@ -10,7 +12,11 @@ from modlib import *
 
 ap = argparse.ArgumentParser()
 ap.add_argument('--deck', required=True)
+ap.add_argument('--stage', choices=('base', 'loader'), default='loader')
 ARGS = ap.parse_args()
+os.environ['TOYCPU_STAGE'] = ARGS.stage     # before netlist is imported
+STEM = 'board' if ARGS.stage == 'base' else 'board-loader'
+WIRING = 'wiring.html' if ARGS.stage == 'base' else 'wiring-loader.html'
 OUT = os.path.join(ARGS.deck, 'project', 'modules')
 
 NX, NY = 91, 63            # 233 × 160 mm double Eurocard: 91 × 63 holes
@@ -123,7 +129,7 @@ def wire_legend(ly):
 
 def toggle(xr, ly, wired):
     """The switch between the two drawings: a pill at the right end of the legend line."""
-    label, href = ('hide the wires', 'board.svg') if wired else ('show the wires', 'board-wires.svg')
+    label, href = ('hide the wires', f'{STEM}.svg') if wired else ('show the wires', f'{STEM}-wires.svg')
     w = 150
     return (f'<a href="{href}"><rect x="{xr - w}" y="{ly - 20}" width="{w}" height="28" rx="14" fill="{BOX}" stroke="{PINK}" stroke-width="2"/>'
             + text(xr - w / 2, ly - 1, label, 14, PINK, SANS, 'middle', 700) + '</a>')
@@ -202,14 +208,17 @@ def draw(wired):
     # power: a +5 V rail above each row of chips and a ground rail below it,
     # joined by a +5 V bus down the left edge and a ground bus down the right edge
     vtop, vbot = ROWS[0][0], ROWS[-1][0]
-    b.append(f'<path d="M{hx(1):g} {hy(vtop):g}V{hy(60):g}" stroke="{GREEN}" stroke-width="4"/>')
+    b.append(f'<path d="M{hx(1):g} {hy(vtop):g}V{hy(60 if N.LOADER else 44):g}" stroke="{GREEN}" stroke-width="4"/>')
     b.append(f'<path d="M{hx(NX - 2):g} {hy(ROWS[0][1]):g}V{hy(55):g}" stroke="{RED}" stroke-width="4"/>')
-    for v, g, _ in ROWS[:-1]:
+    for v, g, _ in ROWS[:4]:
         b.append(rail(v, GREEN, 1, NX - 4) + rail(g, RED, 3, NX - 2))
-    # the front: +5 V along row 44 (pull-ups and the loader's chips), ground along row 55,
-    # the loader's own ground rail on row 51 joining it, and +5 V for the switches on row 60
-    b.append(rail(44, GREEN, 1, 62) + rail(55, RED, 3, NX - 2) + rail(51, RED, 30, 62) + rail(60, GREEN, 1, 46))
-    b.append(f'<path d="M{hx(62):g} {hy(51):g}V{hy(55):g}" stroke="{RED}" stroke-width="4"/>')
+    if N.LOADER:
+        # the front: +5 V along row 44 (pull-ups and the loader's chips), ground along row 55,
+        # the loader's own ground rail on row 51 joining it, and +5 V for the switches on row 60
+        b.append(rail(44, GREEN, 1, 62) + rail(55, RED, 3, NX - 2) + rail(51, RED, 30, 62) + rail(60, GREEN, 1, 46))
+        b.append(f'<path d="M{hx(62):g} {hy(51):g}V{hy(55):g}" stroke="{RED}" stroke-width="4"/>')
+    else:
+        b.append(rail(44, GREEN, 1, 28) + rail(55, RED, 3, NX - 2))
     for v, g, chips in ROWS:
         for c in chips:
             b.append(chip(*c, v, g))
@@ -231,18 +240,32 @@ def draw(wired):
     b.append(f'<a href="control.svg">{button(21, 47, "RESET", "#5A6273")}{resistor(26, 44)}</a>')
     b.append(f'<circle cx="{hx(28):g}" cy="{hy(49):g}" r="{P * .8:g}" fill="#1D3B57" stroke="{DIM}" stroke-width="1.5"/>' + text(hx(28), hy(51) + 2, '1 µF', 10, DIM, MONO, 'middle'))
     b.append(digit(66, 43, 'display') + digit(78, 43, 'display'))
-    # the program loader: the RAM is empty at power-up, so the front panel keys a program in
-    pt = lambda r, k: N.PARTS[r][2][k]
-    b.append('<a href="loader.svg">'
-             + sip(pt('RN1', '1')[0], 9, 53, '8 × 10k') + sip(pt('RN2', '1')[0], 5, 53, '4×10k')
-             + dip(31, 56, 8, 'DATA  7 … 0') + dip(42, 56, 4, 'ADDR')
-             + button(49, 56, 'WRITE', AMB) + resistor(53, 52)
-             + toggle_switch(57, 56, 'LOAD / RUN') + '</a>')
+    if N.LOADER:
+        # the program loader: the RAM is empty at power-up, so the front panel keys a program in
+        pt = lambda r, k: N.PARTS[r][2][k]
+        b.append('<a href="loader.svg">'
+                 + sip(pt('RN1', '1')[0], 9, 53, '8 × 10k') + sip(pt('RN2', '1')[0], 5, 53, '4×10k')
+                 + dip(31, 56, 8, 'DATA  7 … 0') + dip(42, 56, 4, 'ADDR')
+                 + button(49, 56, 'WRITE', AMB) + resistor(53, 52)
+                 + toggle_switch(57, 56, 'LOAD / RUN') + '</a>')
+    else:
+        # free room: the RAM starts empty, so a real board needs a way to load the program
+        fx0, fy0, fx1, fy1 = hx(31) - P / 2, hy(43) - P / 2, hx(61) + P / 2, hy(52) + P / 2
+        b.append(f'<rect x="{fx0:g}" y="{fy0:g}" width="{fx1 - fx0:g}" height="{fy1 - fy0:g}" rx="6" fill="none" stroke="{PINK}" stroke-width="2" stroke-dasharray="8 6"/>'
+                 + text((fx0 + fx1) / 2, fy0 + 34, 'free: room for a program loader', 16, PINK, SANS, 'middle', 700)
+                 + text((fx0 + fx1) / 2, fy0 + 58, 'the RAM is empty at power-up (not designed yet)', 13, DIM, SANS, 'middle'))
     if wired:
         b.append(wires())
     # the wiring list, below the board's left corner
-    b.append(f'<a href="../wiring.html"><rect x="{OX}" y="{OY + H + 26}" width="190" height="30" rx="15" fill="{BOX}" stroke="{PINK}" stroke-width="2"/>'
+    b.append(f'<a href="../{WIRING}"><rect x="{OX}" y="{OY + H + 26}" width="190" height="30" rx="15" fill="{BOX}" stroke="{PINK}" stroke-width="2"/>'
              + text(OX + 95, OY + H + 46, 'wiring list, pin by pin', 14, PINK, SANS, 'middle', 700) + '</a>')
+    # the other stage: the board before the loader, or the next step that adds it
+    sl, sh = ('next: add the program loader →', 'board-loader.svg') if not N.LOADER else ('← before the loader', 'board.svg')
+    if wired:
+        sh = sh.replace('.svg', '-wires.svg')
+    sw = 12 + len(sl) * 8.4
+    b.append(f'<a href="{sh}"><rect x="{OX + W - sw:g}" y="{OY + H + 66}" width="{sw:g}" height="30" rx="15" fill="{BOX}" stroke="{PINK}" stroke-width="2"/>'
+             + text(OX + W - sw / 2, OY + H + 86, sl, 14, PINK, SANS, 'middle', 700) + '</a>')
     # dimensions and a scale bar
     b.append(f'<path d="M{OX + 210} {OY + H + 30}H{OX + W}M{OX + 210} {OY + H + 22}v16M{OX + W} {OY + H + 22}v16" stroke="{DIM}" stroke-width="1.5"/>'
              + mono(OX + W / 2, OY + H + 52, '233 mm · 91 holes', 15, DIM, 'middle'))
@@ -270,15 +293,20 @@ NOTES = [
     'Etching a double-sided board at home is not worth it: every via drilled by hand. No soldering at all? About six big breadboards hold the same, as in Ben Eater’s build.',
     '# Beyond the chips',
     f'Sockets, {len(N.CHIPS)} × 100 nF, 100 µF and a USB-C 5 V input; a 100 kΩ pot and 10 µF for the clock; three buttons with 10 kΩ pull-ups; two common-cathode digits (the DM9368 needs no resistors). One family throughout: **74HC** or **74LS**.',
-    '# The loader',
-    'The RAM is empty at power-up. At the front, an 8-way and a 4-way **DIP switch**, a **WRITE** button and a **LOAD / RUN** switch key a program in, cell by cell, through three 74x157 muxes: see the loader’s page.',
 ]
+if N.LOADER:
+    NOTES += ['# The loader',
+              'The RAM is empty at power-up. At the front, an 8-way and a 4-way **DIP switch**, a **WRITE** button and a **LOAD / RUN** switch key a program in, cell by cell, through three 74x157 muxes: see the loader’s page.']
+else:
+    NOTES += ['# Next',
+              'The RAM is empty at power-up, and this board has no way to fill it: the simulation writes the program straight into the RAM. The next stage adds a **program loader** in the free room at the front.']
 
 
 def main():
-    for wired, name, sub in ((False, 'board', 'Where each chip goes on a board you can build at home. Click a chip to open its page.'),
-                             (True, 'board-wires', 'Every wire of the wiring list, straight from pin to pin, as if you could see through the board.')):
-        svg, y = page('The board', [f'{len(N.CHIPS)} chips on one perfboard, to scale'], sub, draw(wired), NOTES, H=1340)
+    title = 'The board' if not N.LOADER else 'The board, with the program loader'
+    for wired, name, sub in ((False, STEM, 'Where each chip goes on a board you can build at home. Click a chip to open its page.'),
+                             (True, STEM + '-wires', 'Every wire of the wiring list, straight from pin to pin, as if you could see through the board.')):
+        svg, y = page(title, [f'{len(N.CHIPS)} chips on one perfboard, to scale'], sub, draw(wired), NOTES, H=1150)
         os.makedirs(OUT, exist_ok=True)
         open(os.path.join(OUT, name + '.svg'), 'w').write(svg)
         print(name, 'notes end y', round(y))

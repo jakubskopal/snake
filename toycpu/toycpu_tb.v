@@ -12,8 +12,8 @@
 // RED is bit 0 of the buttons (BTN reads 01), GREEN bit 1 (02), both 03.
 // Prints a trace of every instruction, draws the display, and PASS or FAIL.
 //
-// Built with -DBOARD (make board) it runs the board's model, board/board_cpu.v,
-// whose RAM starts unknown. The testbench then keys the program in as you would
+// Built with -DLOADER (make board) it runs board/board_cpu_loader.v, the board with
+// the program loader, whose RAM starts unknown. The testbench then keys the program in as you would
 // on the board: LOAD/RUN at LOAD, for each cell set the ADDRESS and DATA
 // switches and press WRITE (with contact bounce), then RUN and RESET.
 // +order=down keys the cells in from F down to 0.
@@ -29,7 +29,7 @@ module toycpu_tb;
     wire [6:0] seg_hi, seg_lo;
     wire disp_we, halted;
 
-`ifdef BOARD
+`ifdef LOADER
     reg load = 1, write = 0;                   // LOAD/RUN starts at LOAD
     reg [3:0] sw_addr = 0;
     reg [7:0] sw_data = 0;
@@ -129,7 +129,7 @@ module toycpu_tb;
         if ($value$plusargs("press2=%s", press2_s)) press2 = mask(press2_s);
         if (!$value$plusargs("at2=%d", at2)) at2 = 0;
         $display("program %0s", prog);
-`ifdef BOARD
+`ifdef LOADER
         // Power-up with LOAD/RUN at LOAD: the CPU is held in reset and the RAM,
         // which holds nothing yet, listens to the switches. Key in every cell
         // the file sets (the 555 keeps running; it does not matter).

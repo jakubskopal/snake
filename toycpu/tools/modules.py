@@ -953,6 +953,7 @@ def loader():
         b.append(mono(540, y + 20, f'{v:02X}', 18, AMB, weight=700) + mono(620, y + 20, what, 17, TXT))
     b.append(mono(820, hy + 40, 'Cells the program does not use', 16, DIM) + mono(820, hy + 62, 'can stay as they came up.', 16, DIM))
     b.append(mono(820, hy + 102, 'Knob up = on = 1.', 16, DIM))
+    b.append('<a href="board-loader.svg">' + text(820, hy + 150, 'where it sits on the board →', 18, PINK, SANS, weight=700) + '</a>')
     H = hy + 18 + len(rows) * 36 + 40
 
     notes = ['# How it works',

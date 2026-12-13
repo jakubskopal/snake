@@ -8,7 +8,6 @@ so run it after modules.py and gates.py.
 import argparse, html, json, os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from modlib import MN
-from netlist import CHIPS
 
 ap = argparse.ArgumentParser()
 ap.add_argument('--deck', required=True)
@@ -52,9 +51,18 @@ def slide_title(sid):
 
 deck = json.load(open(os.path.join(ARGS.deck, 'deck.json'), encoding='utf-8'))
 topics = [{'id': 'datapath-control', 'group': 'Overview', 'title': 'The whole CPU: datapath and control'}]
-topics += [{'id': 'modules/board', 'group': 'Overview', 'title': f'The board: {len(CHIPS)} chips on one perfboard'},
+def nchips(path):
+    """'26' from a board drawing's header line, '26 chips on one perfboard'."""
+    return re.search(r'>(\d+) chips on one perfboard', open(os.path.join(PROJ, path), encoding='utf-8').read()).group(1)
+
+
+# the board in two stages: the CPU alone, then with the program loader that fills its empty RAM
+topics += [{'id': 'modules/board', 'group': 'Overview', 'title': f'The board: {nchips("modules/board.svg")} chips on one perfboard'},
            {'id': 'modules/board-wires', 'group': 'Overview', 'title': 'The board, with every wire'},
-           {'id': 'wiring', 'group': 'Overview', 'title': 'Wiring list: every wire, pin by pin', 'page': 'wiring.html'}]
+           {'id': 'wiring', 'group': 'Overview', 'title': 'Wiring list: every wire, pin by pin', 'page': 'wiring.html'},
+           {'id': 'modules/board-loader', 'group': 'Overview', 'title': f'Next: the board with the program loader, {nchips("modules/board-loader.svg")} chips'},
+           {'id': 'modules/board-loader-wires', 'group': 'Overview', 'title': 'The board with the loader, every wire'},
+           {'id': 'wiring-loader', 'group': 'Overview', 'title': 'Wiring list with the loader', 'page': 'wiring-loader.html'}]
 topics += [{'id': 'slide/' + sid, 'group': 'Slides', 'title': f'{i + 1}. {slide_title(sid)}', 'n': i + 1}
            for i, sid in enumerate(deck['order'])]
 topics += [{'id': 'modules/' + m, 'group': grp, 'gc': gc, 'title': svg_title(f'modules/{m}.svg'), 'chips': svg_chips(f'modules/{m}.svg')}
