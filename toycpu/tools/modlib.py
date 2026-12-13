@@ -17,6 +17,13 @@ MN = {'74x00': 'NAND', '74x10': 'NAND-3', '74x02': 'NOR', '74x04': 'NOT', '74x08
       '74x74': 'D flip-flop', '74x154': '4→16 decoder', '74x157': '2→1 mux', '74x161': 'counter',
       '74x189': '16×4 RAM', '74x244': 'buffer', '74x283': 'adder', '74x377': 'register',
       'DM9368': 'hex display latch', '555': 'timer'}
+# each chip's datasheet (copies in toycpu/datasheets/, fetched by tools/datasheets.sh)
+TI = 'https://www.ti.com/lit/ds/symlink/'
+DS = {**{c: f'{TI}sn74hc{c[3:]}.pdf' for c in ('74x00', '74x02', '74x04', '74x08', '74x10', '74x21', '74x74', '74x86',
+                                              '74x157', '74x161', '74x244', '74x377')},
+      '74x154': TI + 'cd74hc154.pdf', '74x283': TI + 'cd74hc283.pdf', '555': TI + 'ne555.pdf',
+      '74x189': 'https://eater.net/datasheets/74189.pdf',
+      'DM9368': 'https://electronicsdatasheets.com/download/53b5064ee34e248313234e7f.pdf?format=pdf'}
 WJ = '\u2060'   # marks a chip name that already carries its mnemonic
 
 
@@ -304,7 +311,8 @@ def chip_label(x, y, name, prefix='', color=TXT):
     s += chip_icon(x, y - 17)
     s += mono(x + 20, y + 5, str(PINS[name]), 15, TEAL, weight=700)
     x += 20 + 10 * len(str(PINS[name])) + 4
-    s += mono(x, y, name + WJ, 20, color)
+    s += (f'<a class="ds" href="{DS[name]}" target="_blank"><title>{name} datasheet (PDF)</title>'
+          + text(x, y, name + WJ, 20, color, MONO, extra=' text-decoration="underline"') + '</a>')
     s += mono(x + 12 * len(name) + 10, y, MN[name], 18, DIM)
     return s
 
@@ -478,7 +486,7 @@ def page(title, chips_line, sub, body, notes, W=1920, H=1080, notes_x=1340, back
             pre, name = item
             s.append(chip_label(x, 112, name, pre)); x += (len(pre.replace(' ', '')) * 8.5 + 3 if pre else 0) + 24 + 10 * len(str(PINS[name])) + 12 * len(name) + 10 + 11 * len(MN[name]) + 8
     s.append(text(60, 148, esc(sub), 22, DIM))
-    s.append(f'<style>a.gl{{cursor:pointer}}a.gl:hover path,a.gl:hover circle,a.gl:hover rect{{stroke:{PINK}}}</style>')
+    s.append(f'<style>a.gl{{cursor:pointer}}a.gl:hover path,a.gl:hover circle,a.gl:hover rect{{stroke:{PINK}}}a.ds{{cursor:pointer}}a.ds:hover text{{fill:{PINK}}}</style>')
     s.append(f'<a href="{back[0]}">' + text(W - 60, 72, back[1], 24, PINK, SANS, 'end', 700) + '</a>')
     s.append(body)
     y = 200

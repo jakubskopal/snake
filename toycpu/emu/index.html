@@ -146,7 +146,7 @@
 
   <div class="card deep">
     <h2>One layer deeper: the last instruction, tick by tick</h2>
-    <p class="lead">The hardware takes two clock ticks per instruction. In FETCH it reads the instruction into IR; in EXECUTE the decoder turns IR’s opcode into control wires ①–⑪ (pink, the switchboard on the right), and they steer the data (amber) between the parts.</p>
+    <p class="lead">The hardware takes two clock ticks per instruction. In FETCH it reads the instruction into IR; in EXECUTE the decoder turns IR’s opcode into control wires ①–⑪ (pink: together they are the control word, on the right), and they steer the data (amber) between the parts.</p>
     <div id="deep"></div>
   </div>
 
@@ -369,10 +369,12 @@ function cpuSvg(P) {
          `<text x="${x + w / 2}" y="${y + (P.vals[k] ? 26 : h / 2 + 6)}" font-family="Inter, Arial, sans-serif" font-size="17" font-weight="700" text-anchor="middle" fill="#F4F1EA" opacity="${lit ? 1 : .5}">${t}</text>` +
          (P.vals[k] ? `<text x="${x + w / 2}" y="${y + 48}" font-size="14" text-anchor="middle" fill="#F2A93B">${P.vals[k]}</text>` : '');
   }
-  // the switchboard: Control's eleven wires, and each one that is on run to where it acts
+  // the control word: Control's eleven wires, and each one that is on run to where it acts
   const SX = 915, row = (k) => 52 + k * 31;
   s += `<rect x="${SX}" y="4" width="240" height="${row(11) - 10}" rx="8" fill="#161B26" stroke="#E879A6" stroke-width="1.5" stroke-dasharray="5 4"/>` +
-       `<text x="${SX + 14}" y="26" font-size="13" font-weight="700" fill="#E879A6">${P.source}</text>` +
+       `<text x="${SX + 14}" y="21" font-size="14" font-weight="700" fill="#E879A6">CONTROL WORD</text>` +
+       `<text x="${SX + 226}" y="21" font-size="14" font-weight="700" text-anchor="end" fill="#F4F1EA" letter-spacing="1">${WIRES.map((_, k) => P.wires.includes(k + 1) ? 1 : 0).join('')}</text>` +
+       `<text x="${SX + 14}" y="37" font-size="11" fill="#E879A6" opacity=".8">${P.source}</text>` +
        `<path d="M870 71H${SX}" stroke="#E879A6" stroke-width="3" marker-end="url(#dp)"/>`;
   WIRES.forEach((name, k) => {
     const lit = P.wires.includes(k + 1);
