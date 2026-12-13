@@ -581,13 +581,13 @@ RH_WHAT = ['', 'RAM and instructions', 'decoding, the controller, the chips', 'g
 RABBIT = {
     **{f'slide/{s}': 1 for s in ('loop', 'state', 'encoding', 'isa', 'program', 'emulator')},
     'modules/memory': 1, 'emulator': 1,
-    **{f'slide/{s}': 2 for s in ('chips', 'datapath', 'control', 'display', 'buttons', 'verilog')},
+    **{f'slide/{s}': 2 for s in ('chips', 'datapath', 'control', 'display', 'buttons')},
     **{f'modules/{m}': 2 for m in ('pc', 'ir', 'areg', 'addrmux', 'amux', 'adder', 'zero', 'buttons', 'display', 'clock',
                                    'control', 'loader', 'programmer', 'eeprom',
                                    'board', 'board-wires', 'board-loader', 'board-loader-wires')},
     'wiring': 2, 'wiring-loader': 2,
     'slide/gates': 3, 'modules/srlatch': 3, 'modules/dlatch': 3, 'modules/dff': 3,
-    'slide/execute': 5, 'slide/sim': 5, 'datapath-control': 5,
+    'slide/verilog': 5, 'slide/execute': 5, 'slide/sim': 5, 'datapath-control': 5,
 }
 
 

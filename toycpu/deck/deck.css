@@ -168,3 +168,5 @@ a.file{color:inherit;text-decoration:none;border-bottom:2px solid #E879A6}
 .cnt{font-family:'JetBrains Mono','Courier New',monospace;font-weight:700;color:#FF6B5E;font-size:.6em;margin-right:2px}
 .rh{display:inline-block;margin-left:.45em;padding:.06em .5em .1em;border:3px solid;border-radius:999px;font-family:Inter,Arial,sans-serif;font-size:.42em;font-weight:600;letter-spacing:0;line-height:1.2;vertical-align:.3em;white-space:nowrap}
 .rh1{border-color:#7BD88F}.rh2{border-color:#6CB6FF}.rh3{border-color:#F2A93B}.rh4{border-color:#FF6B5E}.rh5{border-color:#E879A6}
+#plan .num{display:flex;align-items:center;white-space:nowrap}#plan .rhs{margin-left:auto;padding-left:10px;display:flex;gap:5px;flex:none}#plan .rhs .rh{margin-left:0;font-size:20px;border-width:2px;vertical-align:0}
+#plan .rhkey{margin-top:40px;font-size:24px;line-height:2;color:#5A6273}#plan .rhkey .k{white-space:nowrap;margin-right:28px}#plan .rhkey .rh{margin-left:0;font-size:20px;border-width:2px;vertical-align:1px;color:#12161F}
