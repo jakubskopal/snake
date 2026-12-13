@@ -11,6 +11,12 @@
 // starting at cycle +at (default 20); +press2 and +at2 a second time.
 // RED is bit 0 of the buttons (BTN reads 01), GREEN bit 1 (02), both 03.
 // Prints a trace of every instruction, draws the display, and PASS or FAIL.
+//
+// Built with -DLOADER (make board) it runs board/board_cpu_loader.v, the board with
+// the program loader, whose RAM starts unknown. The testbench then keys the program in as you would
+// on the board: LOAD/RUN at LOAD, for each cell set the ADDRESS and DATA
+// switches and press WRITE (with contact bounce), then RUN and RESET.
+// +order=down keys the cells in from F down to 0.
 
 // Delays: #N waits N units of simulated time before the next statement.
 // Only simulation has them; real hardware ignores them, and toycpu.v itself
@@ -23,7 +29,28 @@ module toycpu_tb;
     wire [6:0] seg_hi, seg_lo;
     wire disp_we, halted;
 
+`ifdef LOADER
+    reg load = 1, write = 0;                   // LOAD/RUN starts at LOAD
+    reg [3:0] sw_addr = 0;
+    reg [7:0] sw_data = 0;
+    reg [7:0] mem [0:15];                      // the program on paper, not in the CPU
+    toycpu cpu (.clk(clk), .reset(reset), .btn(btn), .load(load), .write(write), .sw_addr(sw_addr), .sw_data(sw_data),
+                .disp(disp), .disp_we(disp_we), .halted(halted));
+    reg [8*8-1:0] order_s;
+    integer k, keyed = 0;
+    // One cell, by hand: set the switches, press WRITE. The contacts bounce,
+    // which only writes the same byte to the same cell again.
+    task key_in(input [3:0] ad, input [7:0] v);
+        begin
+            sw_addr = ad;  sw_data = v;
+            #3 write = 1;  #1 write = 0;  #1 write = 1;  #1 write = 0;  #1 write = 1;   // bounce
+            #20 write = 0;
+            #3 keyed = keyed + 1;
+        end
+    endtask
+`else
     toycpu cpu (.clk(clk), .reset(reset), .btn(btn), .disp(disp), .disp_we(disp_we), .halted(halted));
+`endif
 
     // The display: one DM9368 decoder per digit.
     hex7seg hi (.hex(disp[7:4]), .seg(seg_hi));
@@ -101,13 +128,27 @@ module toycpu_tb;
         if (!$value$plusargs("at=%d", at)) at = 20;
         if ($value$plusargs("press2=%s", press2_s)) press2 = mask(press2_s);
         if (!$value$plusargs("at2=%d", at2)) at2 = 0;
-        $readmemh(prog, cpu.mem);
         $display("program %0s", prog);
-
+`ifdef LOADER
+        // Power-up with LOAD/RUN at LOAD: the CPU is held in reset and the RAM,
+        // which holds nothing yet, listens to the switches. Key in every cell
+        // the file sets (the 555 keeps running; it does not matter).
+        $readmemh(prog, mem);
+        if (!$value$plusargs("order=%s", order_s)) order_s = "up";
+        for (k = 0; k < 16; k = k + 1)
+            if (order_s == "down" ? ^mem[15 - k] !== 1'bx : ^mem[k] !== 1'bx)
+                if (order_s == "down") key_in(15 - k, mem[15 - k]); else key_in(k, mem[k]);
+        $display("keyed in %0d cells through the loader's switches (%0s)", keyed, order_s);
+        load = 0;                              // LOAD/RUN to RUN; RESET is still held
+        // Let go of RESET between a falling and a rising edge, as below.
+        @(negedge clk) #2 reset = 0;
+`else
+        $readmemh(prog, cpu.mem);
         // Hold reset through the first rising edge (5 ns) and let go at 12 ns,
         // between the falling edge at 10 and the rising edge at 15, so reset
         // never changes on an edge; the first real cycle is the edge at 15 ns.
         #12 reset = 0;
+`endif
         // wait is not a delay: it blocks until the CPU halts, or gives up
         // after 20000 cycles in case a program never does.
         wait (halted || cycles >= 20000);

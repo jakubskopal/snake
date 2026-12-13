@@ -25,7 +25,8 @@ def on(kind, sig):
 
 # In the small pictures every wire is coloured by the level of its net:
 # connected to +5 V green, to ground red, to neither (floating) black.
-LV = {1: GREEN, 0: RED, 'Z': '#000000'}
+LV = {1: GREEN, 0: RED, 'Z': '#000000', 'M': '#E8C547'}   # M: pulled both ways, sits in between
+ANALOG = [False]
 
 
 def level(net):
@@ -55,20 +56,30 @@ def solve():
             par[a] = par[par[a]]
             a = par[a]
         return a
-    for kind, sig, a, b in st_['tr']:
-        f(a), f(b)
-        if on(kind, sig):
-            par[f(a)] = f(b)
     seed = {}
+    pulls = []
+    for kind, sig, a, b in st_['tr']:
+        for n in (a, b):
+            if n not in ('VDD', 'GND'):
+                f(n)
+        if not on(kind, sig):
+            continue
+        if a in ('VDD', 'GND') or b in ('VDD', 'GND'):   # a rail drives the other end
+            rail_, node = (a, b) if a in ('VDD', 'GND') else (b, a)
+            pulls.append((node, 1 if rail_ == 'VDD' else 0))
+        else:
+            par[f(a)] = f(b)
+    for node, v in pulls:
+        seed.setdefault(f(node), set()).add(v)
     for n in par:
-        v = 1 if n == 'VDD' else 0 if n == 'GND' else st_['s'].get(n)
+        v = st_['s'].get(n)
         if v in (0, 1):
             seed.setdefault(f(n), set()).add(v)
     lv = {}
     for n in par:
         vs = seed.get(f(n), set())
-        assert len(vs) <= 1, (n, vs)
-        lv[n] = next(iter(vs)) if vs else 'Z'
+        assert len(vs) <= 1 or ANALOG[0], (n, vs)    # only an analog circuit may pull a wire both ways
+        lv[n] = 'M' if len(vs) > 1 else next(iter(vs)) if vs else 'Z'
     st_['lv'] = lv
 
 
@@ -313,6 +324,31 @@ def c_buffer():
     return s, 820, 680
 
 
+def c_comp():
+    """A two-stage CMOS comparator: a differential pair with a current-mirror load, then an inverter."""
+    LINK['prefix'] = ''
+    s = ''
+    xl, xr = 200, 420
+    s += vdd((xl + xr) / 2, 60, (xr - xl) / 2 + 30)
+    # the current mirror: P3 diode-connected, P4 copies its current
+    s += mos(xl, 150, 'P', 'X', show=False, top='VDD', bot='X') + mos(xr, 150, 'P', 'X', show=False, top='VDD', bot='Y')
+    s += W(f'M{xl} 110V60', 'VDD') + W(f'M{xr} 110V60', 'VDD')
+    s += W(f'M{xl} 190V290', 'X') + W(f'M{xr} 190V290', 'Y')
+    s += W(f'M{xl} 240H300V150H{xr - 40}M300 150V105H130V150H{xl - 40}', 'X') + D(xl, 240, 'X') + D(300, 150, 'X')
+    s += text(xl + 14, 232, 'X', FS['n'] - 2, DIM, MONO)
+    # the differential pair: IN− on the left, IN+ on the right
+    s += mos(xl, 330, 'N', 'IN−', top='X', bot='T') + mos(xr, 330, 'N', 'IN+', top='Y', bot='T')
+    s += W(f'M{xl} 370V410H{xr}V370', 'T') + text(xl + 14, 402, 'tail', FS['n'] - 4, DIM, MONO)
+    # the tail current source, held half on by a bias voltage
+    s += mos(310, 450, 'N', 'BIAS', top='T', bot='GND') + W('M310 490V520', 'GND') + gnd(310, 520)
+    # the output stage: an inverter makes OUT a clean 0 or 1
+    t, (x, y) = inverter(680, 150, 370, 'Y', 'OUT'); s += t
+    s += feed(xr, 240, 680, 150, 370, 'Y') + D(xr, 240, 'Y')
+    s += outp(x, y, 790, 'OUT')
+    LINK['prefix'] = 'gates/'
+    return s, 920, 620
+
+
 def ev(fn, ins):
     return fn(ins)
 
@@ -384,6 +420,18 @@ GATES = {
                           'That is how the RAM and the 74x244 take turns on the memory’s output node. The RAM’s own output buffer lacks the first NOT, so it inverts.']),
 }
 
+GATES['comparator'] = dict(
+    title='Comparator', chips=['inside the', ('', '555')], c=c_comp, ins=['IN+', 'IN−'], out='OUT', analog=True,
+    combos=[(1, 0), (0, 1)],
+    f=lambda s: {**s, 'BIAS': 1, 'X': 1 if s['IN+'] else 0, 'Y': 0 if s['IN+'] else 1, 'OUT': s['IN+']},
+    tt=[(1, 0, 1), (0, 1, 0)], tt_note='1 = the higher input',
+    c_expr='OUT = (in_plus > in_minus)',
+    sub='Which of two voltages is higher? Seven transistors answer with a clean 0 or 1.',
+    notes=['A comparator is **analog** inside: IN+ and IN− are any voltages between 0 and 5 V, and OUT says which is higher. In the small pictures the higher input is drawn as 1 and the lower as 0, and the bias as 1. **Yellow** marks a wire pulled both ways at once: current flows straight through and the wire sits in between.',
+           'The **tail** transistor, held half on by a bias voltage, lets a fixed current flow. The **differential pair** splits it: most goes through whichever input is higher.',
+           'The two P transistors are a **current mirror**: P4 copies the current of P3. When IN− wins, the mirror pulls **Y** up; when IN+ wins, IN+’s transistor pulls Y down.',
+           'The inverter turns Y into a clean OUT: 1 when IN+ is higher. The 555 has two of these, comparing the capacitor with ⅓ and ⅔ of the supply.'])
+
 COMMON = ['# Transistors as switches',
           'An **N** transistor (teal) conducts when its gate is 1; a **P** transistor (amber, with the little circle) conducts when its gate is 0. In the small pictures each wire shows its level: green when it connects to +5 V, red to ground, black when it connects to neither and floats. A transistor that is on carries the colour through; one that is off is grey.',
           'Every CMOS gate has P transistors to +5 V and N transistors to ground; for every input exactly one side conducts.',
@@ -404,12 +452,12 @@ def render(name):
         rows = []
         for i in range(2 ** len(ins)):
             cb = tuple(int(b) for b in format(i, f'0{len(ins)}b'))
-            rows.append(cb + (g['f'](dict(zip(ins, cb)))['Y'],))
+            rows.append(cb + (g['f'](dict(zip(ins, cb)))[g.get('out', 'Y')],))
     RH = 30
     th = (len(rows) + 1) * RH + 20
     sc = min(600 / cw, (1000 - 200 - th - 90) / ch, 1.25)
     big = f'<g transform="translate({60 + (600 - cw * sc) / 2:.1f} 200) scale({sc:.3f})">{body}</g>'
-    cols = [lab(n) for n in ins] + ['Y']
+    cols = [lab(n) for n in ins] + [g.get('out', 'Y')]
     CW = 74
     tw = CW * len(cols)
     tx, ty = 60 + (600 - tw) / 2, 1000 - th
@@ -423,7 +471,7 @@ def render(name):
         for j, v in enumerate(row):
             big += text(tx + CW * j + CW / 2, ty + RH * (r + 2) + 2, str(v), 20, VC.get(v, TXT), MONO, 'middle', 700)
     if 'tt' in g:
-        big += text(tx + tw + 16, ty + RH - 2, 'x = 0 or 1', 17, DIM, MONO)
+        big += text(tx + tw + 16, ty + RH - 2, g.get('tt_note', 'x = 0 or 1'), 17, DIM, MONO)
     big += text(360, ty - 22, g['c_expr'].replace('& ', '&amp; '), 24, INK, MONO, 'middle', 700)
     big += (text(60, 1052, 'P', 18, AMB, MONO, weight=700) + text(78, 1052, ': on when its gate is 0', 18, DIM, MONO)
             + text(400, 1052, 'N', 18, TEAL, MONO, weight=700) + text(418, 1052, ': on when its gate is 1', 18, DIM, MONO))
@@ -435,6 +483,7 @@ def render(name):
     minis += (wire('M995 193H1019', GREEN, 6) + text(1025, 199, '+5 V', 15, GREEN, MONO, weight=700)
               + wire('M1080 193H1104', RED, 6) + text(1110, 199, 'ground', 15, RED, MONO, weight=700)
               + wire('M1183 193H1207', '#000000', 6) + text(1213, 199, 'floating', 15, DIM, MONO, weight=700))
+    ANALOG[0] = bool(g.get('analog'))
     for k, cb in enumerate(combos):
         s0 = dict(zip(g['ins'], cb))
         st_['s'] = g['f'](s0)
@@ -449,8 +498,11 @@ def render(name):
         y0 = 220 + (k // cols) * ch2
         minis += f'<rect x="{x0}" y="{y0}" width="{cw2 - 14}" height="{ch2 - 14}" rx="8" fill="{BOX}" stroke="#2A3244" stroke-width="2"/>'
         minis += f'<g transform="translate({x0 + 4} {y0 + 10}) scale({s2:.3f})">{b2}</g>'
-        cap = '  '.join(f'{lab(n)}={v}' for n, v in s0.items()) + f'  →  Y={st_["s"]["Y"]}'
+        cap = '  '.join(f'{lab(n)}={v}' for n, v in s0.items()) + f'  →  {g.get("out", "Y")}={st_["s"][g.get("out", "Y")]}'
         minis += text(x0 + (cw2 - 14) / 2, y0 + ch2 - 30, cap, 18, INK, MONO, 'middle', 700)
+    if ANALOG[0]:
+        ly = 220 + rows * ch2 + 20
+        minis += wire(f'M700 {ly - 6}H724', LV['M'], 6) + text(732, ly, 'in between: pulled both ways, current flows through', 15, LV['M'], MONO, weight=700)
     st_['s'] = None
     FS['n'] = 22
     notes = COMMON + g['notes'] + TAIL

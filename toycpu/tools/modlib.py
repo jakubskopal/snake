@@ -197,7 +197,7 @@ LINK = {'prefix': 'gates/'}   # where gate symbols link to; '' on the gate pages
 def glink(kind, svg):
     if LINK['prefix'] is None:
         return svg
-    name = '2→1 MUX' if kind == 'mux' else kind.upper() + ' gate'
+    name = {'mux': '2→1 MUX', 'comparator': 'comparator'}.get(kind, kind.upper() + ' gate')
     return f'<a class="gl" href="{LINK["prefix"]}{kind}.svg"><title>Inside a {name}</title>{svg}</a>'
 
 
@@ -319,13 +319,21 @@ def chip(x, y, w, h, name, note='', color=AMB):
     return s
 
 
-def sr_latch(x, y, kind='nor', color=TXT):
+def latch_frame(x0, y0, x1, y1, href, what):
+    """A dashed frame behind a latch drawing that opens the latch's own page; the gates on top keep their links."""
+    return (f'<a class="gl" href="{href}"><title>Inside {what}</title>'
+            f'<rect x="{x0:g}" y="{y0:g}" width="{x1 - x0:g}" height="{y1 - y0:g}" rx="10" fill="#FFFFFF" fill-opacity=".02" '
+            f'stroke="{DIM}" stroke-width="1.5" stroke-dasharray="6 5" pointer-events="all"/></a>')
+
+
+def sr_latch(x, y, kind='nor', color=TXT, link=True):
     """Cross-coupled latch. Inputs S (top) and R (bottom) on the left at x; Q, Q̄ on the right.
-    Returns svg, {'S':(x,y), 'R':(x,y), 'Q':(x,y), 'Qn':(x,y)}."""
+    Returns svg, {'S':(x,y), 'R':(x,y), 'Q':(x,y), 'Qn':(x,y)}. With link, a dashed frame opens the SR latch page."""
     g = g_nor if kind == 'nor' else g_nand
     top, ti, to = g(x + 40, y, 2, color=color)
     bot, bi, bo = g(x + 40, y + 90, 2, color=color)
-    s = top + bot
+    s = latch_frame(x + 12, y - 42, bo[0] + 42, y + 132, 'srlatch.svg', 'an SR latch') if link else ''
+    s += top + bot
     # NOR latch: S goes into the gate that makes Q̄ (top), R into the gate that makes Q (bottom)
     s += wire(f'M{x:g} {ti[0][1]:g}H{ti[0][0]:g}', color)
     s += wire(f'M{x:g} {bi[1][1]:g}H{bi[1][0]:g}', color)
@@ -539,7 +547,7 @@ def comparator(x, y, color=TXT):
     """Op-amp style comparator: + input top, − input bottom, output right."""
     s = f'<path d="M{x:g} {y - 40:g}L{x + 70:g} {y:g}L{x:g} {y + 40:g}z" fill="{BOX}" stroke="{color}" stroke-width="2.5"/>'
     s += mono(x + 6, y - 14, '+', 20, color) + mono(x + 6, y + 26, '−', 20, color)
-    return s, (x, y - 20), (x, y + 20), (x + 70, y)
+    return glink('comparator', s), (x, y - 20), (x, y + 20), (x + 70, y)
 
 
 def resistor(x, y, horizontal=False, label=None, color=TXT):

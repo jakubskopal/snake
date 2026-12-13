@@ -16,7 +16,12 @@ nav { background: var(--box); border-right: 1px solid var(--line); overflow: aut
 nav h1 { font: 700 19px 'Space Grotesk', Arial, sans-serif; color: var(--ink); margin: 0 16px 10px; }
 nav h1 a { color: inherit; text-decoration: none; }
 #q { width: calc(100% - 32px); margin: 0 16px 8px; padding: 7px 10px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: inherit; }
-nav h2 { font: 600 11px Inter, Arial, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); margin: 16px 16px 4px; }
+nav h2 { font: 600 11px Inter, Arial, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); margin: 4px 0 0; padding: 8px 16px; cursor: pointer; user-select: none; display: flex; align-items: center; gap: 6px; }
+nav h2:hover { background: #20283A; }
+nav h2 .car { display: inline-block; width: 10px; transition: transform .15s; }
+nav h2 .n { margin-left: auto; font-weight: 400; opacity: .7; }
+nav .grp.shut h2 .car { transform: rotate(-90deg); }
+nav .grp.shut .items { display: none; }
 nav a.t { display: block; padding: 5px 16px 5px 20px; color: var(--txt); text-decoration: none; border-left: 3px solid transparent; }
 nav a.t:hover { background: #262E40; color: var(--ink); }
 nav a.t .c { display: block; font: 12px 'JetBrains Mono', 'Courier New', monospace; color: #4FB3A9; margin-top: 1px; }
@@ -66,24 +71,37 @@ body.slidemode .zonly { display: none !important; }
   </main>
 </div>
 <script>
-const TOPICS = [{"id": "datapath-control", "group": "Overview", "title": "The whole CPU: datapath and control"}, {"id": "modules/pc", "group": "Parts of the CPU", "title": "PC: program counter", "chips": ["74x161 counter"]}, {"id": "modules/addrmux", "group": "Parts of the CPU", "title": "Address mux", "chips": ["74x157 2→1 mux"]}, {"id": "modules/memory", "group": "Parts of the CPU", "title": "Memory", "chips": ["74x189 16×4 RAM", "74x04 NOT"]}, {"id": "modules/ir", "group": "Parts of the CPU", "title": "IR: instruction register", "chips": ["74x377 register"]}, {"id": "modules/amux", "group": "Parts of the CPU", "title": "A input mux", "chips": ["74x157 2→1 mux"]}, {"id": "modules/adder", "group": "Parts of the CPU", "title": "Adder", "chips": ["74x283 adder", "74x86 XOR"]}, {"id": "modules/areg", "group": "Parts of the CPU", "title": "A: the accumulator", "chips": ["74x377 register"]}, {"id": "modules/zero", "group": "Parts of the CPU", "title": "A = 0 ? (zero detector)", "chips": ["74x02 NOR", "74x21 AND-4"]}, {"id": "modules/display", "group": "Parts of the CPU", "title": "Display", "chips": ["DM9368 hex display latch"]}, {"id": "modules/buttons", "group": "Parts of the CPU", "title": "B · buttons", "chips": ["74x74 D flip-flop", "74x244 buffer"]}, {"id": "modules/control", "group": "Parts of the CPU", "title": "Control", "chips": ["74x74 D flip-flop", "74x154 4→16 decoder", "74x00 NAND", "74x08 AND", "74x04 NOT"]}, {"id": "modules/clock", "group": "Parts of the CPU", "title": "Clock", "chips": ["555 timer"]}, {"id": "modules/dff", "group": "Parts of the CPU", "title": "D flip-flop", "chips": ["74x74 D flip-flop", "74x161 counter", "74x377 register"]}, {"id": "modules/gates/not", "group": "Gates, transistor by transistor", "title": "NOT gate (inverter)", "chips": ["74x04 NOT"]}, {"id": "modules/gates/nand", "group": "Gates, transistor by transistor", "title": "NAND gate", "chips": ["74x00 NAND"]}, {"id": "modules/gates/nand3", "group": "Gates, transistor by transistor", "title": "3-input NAND gate", "chips": ["74x10 NAND-3"]}, {"id": "modules/gates/nor", "group": "Gates, transistor by transistor", "title": "NOR gate", "chips": ["74x02 NOR"]}, {"id": "modules/gates/and", "group": "Gates, transistor by transistor", "title": "AND gate", "chips": ["74x08 AND"]}, {"id": "modules/gates/or", "group": "Gates, transistor by transistor", "title": "OR gate", "chips": ["74x157 2→1 mux", "74x283 adder"]}, {"id": "modules/gates/and4", "group": "Gates, transistor by transistor", "title": "4-input AND gate", "chips": ["74x21 AND-4"]}, {"id": "modules/gates/xor", "group": "Gates, transistor by transistor", "title": "XOR gate", "chips": ["74x86 XOR"]}, {"id": "modules/gates/mux", "group": "Gates, transistor by transistor", "title": "2→1 multiplexer", "chips": ["74x157 2→1 mux"]}, {"id": "modules/gates/buffer", "group": "Gates, transistor by transistor", "title": "Tri-state buffer", "chips": ["74x244 buffer"]}, {"id": "slide/cover", "group": "Slides", "title": "1. Build a CPU from scratch", "n": 1}, {"id": "slide/plan", "group": "Slides", "title": "2. Four steps, each one level closer to the metal", "n": 2}, {"id": "slide/loop", "group": "Slides", "title": "3. A CPU is a loop over numbers in memory", "n": 3}, {"id": "slide/state", "group": "Slides", "title": "4. The whole machine is four boxes of bits", "n": 4}, {"id": "slide/encoding", "group": "Slides", "title": "5. One instruction is 8 bits, cut in half", "n": 5}, {"id": "slide/isa", "group": "Slides", "title": "6. The whole instruction set", "n": 6}, {"id": "slide/program", "group": "Slides", "title": "7. A program, assembled by hand", "n": 7}, {"id": "slide/emulator", "group": "Slides", "title": "8. The whole CPU in TypeScript", "n": 8}, {"id": "slide/chips", "group": "Slides", "title": "9. The parts box: 26 logic chips, 1970s style", "n": 9}, {"id": "slide/gates", "group": "Slides", "title": "10. Two tricks with plain gates", "n": 10}, {"id": "slide/datapath", "group": "Slides", "title": "11. The datapath: where the data flows", "n": 11}, {"id": "slide/control", "group": "Slides", "title": "12. Control: two clock ticks per instruction", "n": 12}, {"id": "slide/display", "group": "Slides", "title": "13. DSP: show A as two hex digits", "n": 13}, {"id": "slide/buttons", "group": "Slides", "title": "14. BTN: read two buttons", "n": 14}, {"id": "slide/verilog", "group": "Slides", "title": "15. Chips become declarations", "n": 15}, {"id": "slide/execute", "group": "Slides", "title": "16. Execute is the same switch as in TypeScript", "n": 16}, {"id": "slide/sim", "group": "Slides", "title": "17. Run it: the simulator agrees", "n": 17}, {"id": "slide/next", "group": "Slides", "title": "18. The 8086 is the same loop, with more of everything", "n": 18}];
+const TOPICS = [{"id": "datapath-control", "group": "Overview", "title": "The whole CPU: datapath and control"}, {"id": "modules/board", "group": "Overview", "title": "The board: 26 chips on one perfboard"}, {"id": "modules/board-wires", "group": "Overview", "title": "The board, with every wire"}, {"id": "wiring", "group": "Overview", "title": "Wiring list: every wire, pin by pin", "page": "wiring.html"}, {"id": "modules/board-loader", "group": "Overview", "title": "Next: the board with the program loader, 29 chips"}, {"id": "modules/board-loader-wires", "group": "Overview", "title": "The board with the loader, every wire"}, {"id": "wiring-loader", "group": "Overview", "title": "Wiring list with the loader", "page": "wiring-loader.html"}, {"id": "slide/cover", "group": "Slides", "title": "1. Build a CPU from scratch", "n": 1}, {"id": "slide/plan", "group": "Slides", "title": "2. Four steps, each one level closer to the metal", "n": 2}, {"id": "slide/loop", "group": "Slides", "title": "3. A CPU is a loop over numbers in memory", "n": 3}, {"id": "slide/state", "group": "Slides", "title": "4. The whole machine is four boxes of bits", "n": 4}, {"id": "slide/encoding", "group": "Slides", "title": "5. One instruction is 8 bits, cut in half", "n": 5}, {"id": "slide/isa", "group": "Slides", "title": "6. The whole instruction set", "n": 6}, {"id": "slide/program", "group": "Slides", "title": "7. A program, assembled by hand", "n": 7}, {"id": "slide/emulator", "group": "Slides", "title": "8. The whole CPU in TypeScript", "n": 8}, {"id": "slide/chips", "group": "Slides", "title": "9. The parts box: 26 logic chips, 1970s style", "n": 9}, {"id": "slide/gates", "group": "Slides", "title": "10. Two tricks with plain gates", "n": 10}, {"id": "slide/datapath", "group": "Slides", "title": "11. The datapath: where the data flows", "n": 11}, {"id": "slide/control", "group": "Slides", "title": "12. Control: two clock ticks per instruction", "n": 12}, {"id": "slide/display", "group": "Slides", "title": "13. DSP: show A as two hex digits", "n": 13}, {"id": "slide/buttons", "group": "Slides", "title": "14. BTN: read two buttons", "n": 14}, {"id": "slide/verilog", "group": "Slides", "title": "15. Chips become declarations", "n": 15}, {"id": "slide/execute", "group": "Slides", "title": "16. Execute is the same switch as in TypeScript", "n": 16}, {"id": "slide/sim", "group": "Slides", "title": "17. Run it: the simulator agrees", "n": 17}, {"id": "slide/next", "group": "Slides", "title": "18. The 8086 is the same loop, with more of everything", "n": 18}, {"id": "modules/pc", "group": "Parts that remember", "gc": "#F2A93B", "title": "PC: program counter", "chips": ["74x161 counter"]}, {"id": "modules/ir", "group": "Parts that remember", "gc": "#F2A93B", "title": "IR: instruction register", "chips": ["74x377 register"]}, {"id": "modules/areg", "group": "Parts that remember", "gc": "#F2A93B", "title": "A: the accumulator", "chips": ["74x377 register"]}, {"id": "modules/control", "group": "Parts that remember", "gc": "#F2A93B", "title": "Control", "chips": ["74x74 D flip-flop", "74x154 4→16 decoder", "74x00 NAND", "74x08 AND", "74x04 NOT"]}, {"id": "modules/memory", "group": "Parts that remember", "gc": "#F2A93B", "title": "Memory", "chips": ["74x189 16×4 RAM", "74x04 NOT"]}, {"id": "modules/buttons", "group": "Parts that remember", "gc": "#F2A93B", "title": "B · buttons", "chips": ["74x74 D flip-flop", "74x244 buffer"]}, {"id": "modules/display", "group": "Parts that remember", "gc": "#F2A93B", "title": "Display", "chips": ["DM9368 hex display latch"]}, {"id": "modules/clock", "group": "Parts that remember", "gc": "#F2A93B", "title": "Clock", "chips": ["555 timer"]}, {"id": "modules/addrmux", "group": "Parts that compute", "gc": "#4FB3A9", "title": "Address mux", "chips": ["74x157 2→1 mux"]}, {"id": "modules/amux", "group": "Parts that compute", "gc": "#4FB3A9", "title": "A input mux", "chips": ["74x157 2→1 mux"]}, {"id": "modules/adder", "group": "Parts that compute", "gc": "#4FB3A9", "title": "Adder", "chips": ["74x283 adder", "74x86 XOR"]}, {"id": "modules/zero", "group": "Parts that compute", "gc": "#4FB3A9", "title": "A = 0 ? (zero detector)", "chips": ["74x02 NOR", "74x21 AND-4"]}, {"id": "modules/loader", "group": "Parts that compute", "gc": "#4FB3A9", "title": "Program loader", "chips": ["74x157 2→1 mux", "74x21 AND-4"]}, {"id": "modules/srlatch", "group": "Latches and flip-flops", "title": "SR latch", "chips": ["74x189 16×4 RAM", "555 timer", "74x74 D flip-flop"]}, {"id": "modules/dlatch", "group": "Latches and flip-flops", "title": "D latch", "chips": ["DM9368 hex display latch", "74x189 16×4 RAM"]}, {"id": "modules/dff", "group": "Latches and flip-flops", "title": "D flip-flop", "chips": ["74x74 D flip-flop", "74x161 counter", "74x377 register"]}, {"id": "modules/gates/not", "group": "Gates, transistor by transistor", "title": "NOT gate (inverter)", "chips": ["74x04 NOT"]}, {"id": "modules/gates/nand", "group": "Gates, transistor by transistor", "title": "NAND gate", "chips": ["74x00 NAND"]}, {"id": "modules/gates/nand3", "group": "Gates, transistor by transistor", "title": "3-input NAND gate", "chips": ["74x10 NAND-3"]}, {"id": "modules/gates/nor", "group": "Gates, transistor by transistor", "title": "NOR gate", "chips": ["74x02 NOR"]}, {"id": "modules/gates/and", "group": "Gates, transistor by transistor", "title": "AND gate", "chips": ["74x08 AND"]}, {"id": "modules/gates/or", "group": "Gates, transistor by transistor", "title": "OR gate", "chips": ["74x157 2→1 mux", "74x283 adder"]}, {"id": "modules/gates/and4", "group": "Gates, transistor by transistor", "title": "4-input AND gate", "chips": ["74x21 AND-4"]}, {"id": "modules/gates/xor", "group": "Gates, transistor by transistor", "title": "XOR gate", "chips": ["74x86 XOR"]}, {"id": "modules/gates/mux", "group": "Gates, transistor by transistor", "title": "2→1 multiplexer", "chips": ["74x157 2→1 mux"]}, {"id": "modules/gates/buffer", "group": "Gates, transistor by transistor", "title": "Tri-state buffer", "chips": ["74x244 buffer"]}, {"id": "modules/gates/comparator", "group": "Gates, transistor by transistor", "title": "Comparator", "chips": ["555 timer"]}];
 const $ = s => document.querySelector(s);
 const app = $('#app'), stage = $('#stage'), zoomer = $('#zoomer'), frame = $('#slide');
 let cur = null, svgEl = null, W = 0, H = 0, k = 1, tx = 0, ty = 0, fitK = 1;
 
 // ---- topic list
+let openGroups = new Set(), lastGroup = null;   // only the group being viewed is open, unless toggled
 function buildList(filter) {
   const f = (filter || '').toLowerCase();
-  let h = '', g = null;
+  const groups = [];
   for (const t of TOPICS) {
     const chips = (t.chips || []).join(' · ');
     if (f && !(t.title + ' ' + chips).toLowerCase().includes(f)) continue;
-    if (t.group !== g) { g = t.group; h += `<h2>${g}</h2>`; }
-    h += `<a class="t" href="#${t.id}" data-id="${t.id}">${t.title.replace(/&/g, '&amp;').replace(/</g, '&lt;')}${chips ? `<span class="c">${chips}</span>` : ''}</a>`;
+    let g = groups[groups.length - 1];
+    if (!g || g.name !== t.group) groups.push(g = { name: t.group, gc: t.gc, items: '' , n: 0 });
+    g.n++;
+    g.items += `<a class="t" href="#${t.id}" data-id="${t.id}">${t.title.replace(/&/g, '&amp;').replace(/</g, '&lt;')}${chips ? `<span class="c">${chips}</span>` : ''}</a>`;
   }
-  $('#list').innerHTML = h;
+  $('#list').innerHTML = groups.map(g => {
+    const shut = !f && !openGroups.has(g.name);
+    return `<div class="grp${shut ? ' shut' : ''}" data-g="${g.name}"><h2${g.gc ? ` style="color:${g.gc}"` : ''}><span class="car">▾</span>${g.name}<span class="n">${g.n}</span></h2><div class="items">${g.items}</div></div>`;
+  }).join('');
   mark();
 }
+$('#list').addEventListener('click', e => {
+  const h = e.target.closest('h2'); if (!h) return;
+  const box = h.parentElement, name = box.dataset.g;
+  box.classList.toggle('shut');
+  if (box.classList.contains('shut')) openGroups.delete(name); else openGroups.add(name);
+  e.stopPropagation();
+});
 function mark() {
   document.querySelectorAll('nav a.t').forEach(a => a.classList.toggle('cur', cur && a.dataset.id === cur.id));
   const c = document.querySelector('nav a.t.cur'); if (c) c.scrollIntoView({ block: 'nearest' });
@@ -95,8 +113,12 @@ $('#list').addEventListener('click', () => { if (matchMedia('(max-width: 760px)'
 const urlOf = id => id + '.svg';
 function idOfUrl(u) {  // an absolute URL of a drawing -> topic id, or null
   const base = new URL('./', location.href).href;
-  if (!u.startsWith(base) || !/\.svg$/.test(u.split(/[?#]/)[0])) return null;
-  const id = u.slice(base.length).split(/[?#]/)[0].replace(/\.svg$/, '');
+  const path = u.startsWith(base) ? u.slice(base.length).split(/[?#]/)[0] : null;
+  if (!path) return null;
+  const pg = TOPICS.find(t => t.page === path);
+  if (pg) return pg.id;
+  if (!/\.svg$/.test(path)) return null;
+  const id = path.replace(/\.svg$/, '');
   return TOPICS.some(t => t.id === id) ? id : null;
 }
 function route() {
@@ -107,13 +129,18 @@ function route() {
 window.addEventListener('hashchange', route);
 
 async function show(t) {
-  cur = t; mark();
+  cur = t;
+  if (t.group !== lastGroup) {          // moved to another group: open it, close the rest
+    lastGroup = t.group; openGroups = new Set([t.group]);
+    if (!$('#q').value) buildList();
+  }
+  mark();
   $('#title').textContent = t.title;
   document.title = t.title + ' · Toy CPU encyclopaedia';
-  if (t.n) {
+  if (t.n || t.page) {
     document.body.classList.add('slidemode');
     stage.style.display = 'none'; frame.style.display = 'block';
-    const src = '../index.html#' + t.n;
+    const src = t.page || '../index.html#' + t.n;
     if (frame.getAttribute('src') !== src) frame.setAttribute('src', src);
     $('#raw').href = src;
     return;
@@ -208,11 +235,11 @@ $('#prev').onclick = () => step(-1); $('#next').onclick = () => step(1);
 $('#in').onclick = () => zoomAt(1.25, ...centre()); $('#out').onclick = () => zoomAt(0.8, ...centre());
 $('#pct').onclick = fit;
 $('#one').onclick = () => { const [cx, cy] = centre(); zoomAt(1 / k, cx, cy); };
-addEventListener('resize', () => { if (svgEl && !cur.n) fit(); });
+addEventListener('resize', () => { if (svgEl && !cur.n && !cur.page) fit(); });
 addEventListener('keydown', e => {
   if (e.target.matches('input')) { if (e.key === 'Escape') e.target.blur(); return; }
   if (e.metaKey || e.ctrlKey || e.altKey) return;
-  const slide = cur && cur.n;
+  const slide = cur && (cur.n || cur.page);
   const m = { '[': () => step(-1), ']': () => step(1), 't': () => $('#menu').click(), '/': () => { e.preventDefault(); $('#q').focus(); } };
   if (!slide) Object.assign(m, { '+': () => $('#in').click(), '=': () => $('#in').click(), '-': () => $('#out').click(), '0': fit, '1': () => $('#one').click(),
     'ArrowLeft': () => { tx += 80; apply(); }, 'ArrowRight': () => { tx -= 80; apply(); }, 'ArrowUp': () => { ty += 80; apply(); }, 'ArrowDown': () => { ty -= 80; apply(); } });
