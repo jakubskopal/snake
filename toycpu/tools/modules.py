@@ -1040,6 +1040,14 @@ def diode(x, y, back=False, color=TXT):
             + f'<path d="M{k} {y - 10}V{y + 10}" stroke="{color}" stroke-width="3"/>')
 
 
+ULINE = ' text-decoration="underline"'
+
+
+def ds(name, svg):
+    """A chip name in the drawing that opens its datasheet, like the ones in the header."""
+    return f'<a class="ds" href="{DS[name]}" target="_blank"><title>{name} datasheet (PDF)</title>{svg}</a>'
+
+
 @module
 def programmer():
     import eeprom
@@ -1056,18 +1064,18 @@ def programmer():
     b.append(mono(60, 482, '10 kΩ up, 10 µF:', 14, DIM) + mono(60, 498, 'power-up boots too', 14, DIM))
     # the counters: c0..c7
     b.append('<a href="pc.svg">' + box(240, 240, 190, 320, None, None, AMB) + '</a>')
-    b.append(text(335, 540, '2 × 74x161' + WJ, 18, INK, MONO, 'middle', 700) + mono(335, 520, 'the count', 15, DIM, 'middle'))
+    b.append(ds('74x161', text(335, 540, '2 × 74x161' + WJ, 18, INK, MONO, 'middle', 700, ULINE)) + mono(335, 520, 'the count', 15, DIM, 'middle'))
     outs = [('c0', 290, TXT), ('c1', 315, TXT), ('c2–c5', 380, AMB), ('c6', 440, PINK), ('c7', 490, TXT)]
     for name, y, col in outs:
         b.append(mono(420, y + 5, name, 15, DIM, 'end') + wire(f'M430 {y}H470', col))
     b.append(wmark(452, 380, 4))
     b.append(label_in(240, 520, 'ENP') + label_in(240, 545, 'ENT'))
     # ~write~: step 0 of a cell, while the clock is low, while loading
-    g, i, o = g_nor(530, 290, 3); b.append(g + mono(560, 250, '74x27' + WJ, 14, DIM))
+    g, i, o = g_nor(530, 290, 3); b.append(g + ds('74x27', text(560, 250, '74x27' + WJ, 14, DIM, MONO, extra=ULINE)))
     b.append(wire(f'M470 {i[1][1]}H{i[1][0]}') + wire(f'M470 {i[2][1]}H{i[2][0]}'))
     g, j, p = g_not(590, 345, PINK); b.append(g)
     b.append(wire('M470 440H500V345H590', PINK) + dot(500, 440, PINK))
-    g, k, q = g_nand(690, 300); b.append(g + mono(690, 266, '74x00' + WJ, 14, DIM))
+    g, k, q = g_nand(690, 300); b.append(g + ds('74x00', text(690, 266, '74x00' + WJ, 14, DIM, MONO, extra=ULINE)))
     b.append(wire(f'M{o[0]} {o[1]}H650V{k[0][1]}H{k[0][0]}') + text(600, 280, 'step 0', 14, DIM, MONO))
     b.append(wire(f'M{p[0]} 345H660V{k[1][1]}H{k[1][0]}', PINK) + text(668, 352, 'loading', 14, DIM, MONO))
     b.append(wire(f'M{q[0]} 300H940') + diode(940, 300, back=True, color=PINK) + wire('M980 300H1060', PINK, arrow=True))
@@ -1080,7 +1088,7 @@ def programmer():
     b.append(wire(f'M{rb[0]} 440H940', PINK) + diode(940, 440, back=True, color=PINK) + wire('M980 440H1060', PINK, arrow=True))
     # the EEPROM
     b.append(box(600, 560, 240, 190, None, None, AMB))
-    b.append(text(720, 650, '28C64' + WJ, 22, INK, HEAD, 'middle', 700) + mono(720, 676, 'the library', 16, DIM, 'middle'))
+    b.append(ds('28C64', text(720, 650, '28C64' + WJ, 22, INK, HEAD, 'middle', 700, ULINE)) + mono(720, 676, 'the library', 16, DIM, 'middle'))
     b.append(wire('M560 380V590H596', AMB, arrow=True) + dot(560, 380, AMB) + wmark(578, 590, 4) + mono(608, 595, 'A0–3', 14, DIM))
     b.append(wire('M540 490V620H596', TXT, arrow=True) + wire('M470 490H540') + mono(608, 625, 'A12', 14, DIM))
     b.append(wire('M520 440V710H596', PINK, arrow=True) + dot(520, 440, PINK) + mono(608, 715, ov('OE'), 14, DIM))
@@ -1090,10 +1098,10 @@ def programmer():
     b.append(box(620, 800, 200, 70, None, None, '#A8323A') + dip_row(640, 810, 0x01, 8, .75) + mono(720, 858, 'SELECT p', 14, INK, 'middle', 700))
     b.append(wire('M720 800V754', DIM, arrow=True) + wmark(720, 766, 8) + mono(832, 845, 'A4–11: p × 16', 14, DIM))
     # count enables
-    g, i1, o1 = g_nand(250, 640); b.append(g + mono(250, 608, '74x00' + WJ, 14, DIM))
+    g, i1, o1 = g_nand(250, 640); b.append(g + ds('74x00', text(250, 608, '74x00' + WJ, 14, DIM, MONO, extra=ULINE)))
     b.append(label_in(i1[0][0], i1[0][1], 'c6', PINK, 15) + label_in(i1[1][0], i1[1][1], 'c7', TXT, 15))
     b.append(wire(f'M{o1[0]} 640H360') + mono(368, 645, '→ ENT: stop at 192', 15, TXT))
-    g, i2, o2 = g_nand(250, 740); b.append(g + mono(250, 708, '74x00' + WJ, 14, DIM))
+    g, i2, o2 = g_nand(250, 740); b.append(g + ds('74x00', text(250, 708, '74x00' + WJ, 14, DIM, MONO, extra=ULINE)))
     b.append(label_in(i2[0][0], i2[0][1], 'c6', PINK, 15))
     b.append(wire(f'M{o2[0]} 740H360') + mono(368, 745, '→ ENP: wait for HLT', 15, TXT))
     # J1
