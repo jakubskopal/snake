@@ -73,20 +73,20 @@
   pre.trace .hd b { color:var(--amb); }
   /* one layer deeper */
   .deep { margin-top:20px; }
-  .phases { display:grid; grid-template-columns:1fr 1fr; gap:0 32px; }
+  .phases { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:0 32px; }
   @media (max-width:1250px) { .phases { grid-template-columns:1fr; } }
   .deep .lead { font-size:14px; color:#C9D1DE; margin:0 0 6px; }
   .phase { display:grid; grid-template-columns: minmax(0,1fr); gap:10px 22px; align-items:start; margin-top:18px; }
   @media (max-width:820px) { .phase { grid-template-columns:1fr; } }
   .phase { opacity:.4; transition: opacity .25s; }
   .phase.now { opacity:1; }
-  .phase h3 { grid-column:1/-1; margin:0; font:700 15px var(--mono); color:#E8E4DA; }
+  .phase h3 { grid-column:1/-1; margin:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font:700 15px var(--mono); color:#E8E4DA; }
   .phase h3 span { color:var(--dim); font-weight:400; }
   .phase svg { width:100%; height:auto; display:block; }
-  .phase .half { grid-column:1/-1; display:flex; gap:12px; align-items:center; margin:0; font:13px var(--mono); color:#6CB6FF; min-height:26px; }
+  .phase .half { grid-column:1/-1; display:flex; gap:12px; align-items:center; margin:0; font:13px var(--mono); color:#6CB6FF; height:3.2em; overflow:hidden; align-items:flex-start; }
   .phase .half.off { visibility:hidden; }
   .phase .half svg.wave { flex:none; width:112px; height:22px; }
-  .phase .say { grid-column:1/-1; font-size:14px; color:#C9D1DE; margin:0; }
+  .phase .say { grid-column:1/-1; font-size:14px; color:#C9D1DE; margin:0; min-height:4.4em; }
   ul.wires { list-style:none; margin:0; padding:0; font:13px/1.9 var(--mono); color:#5A6478; }
   ul.wires li.on { color:#F4F1EA; }
   ul.wires i { display:inline-block; width:20px; height:20px; line-height:20px; border-radius:50%; text-align:center; font-style:normal; font-size:12px; margin-right:8px; border:1.5px solid #3A4458; }
@@ -383,7 +383,8 @@ function cpuSvg(P) {
   P.wires.forEach((w, i) => {
     const [bx, by] = BADGE[w], ch = 880 + i * 6, y0 = row(w - 1);
     // along a gap between the rows of parts: above the top row, between rows 1 and 2, or between rows 2 and 3
-    const gap = by <= 40 ? 10 + i * 5 : by <= 210 ? 116 + i * 6 : 300 + i * 6;
+    // ① goes the long way round, over the top and down the left edge, clear of everything
+    const gap = by <= 40 || w === 1 ? 10 + i * 5 : by <= 210 ? 116 + i * 6 : 300 + i * 6;
     s += `<path d="M${SX} ${y0}H${ch}V${gap}H${bx}V${by - 11}" fill="none" stroke="#E879A6" stroke-width="2.2" stroke-dasharray="7 4"/>`;
   });
   // the clock: clk into PC, IR, A and Control's flip-flop; clk̅ (through a 74x04) into the RAM's write
