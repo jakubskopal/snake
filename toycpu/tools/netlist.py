@@ -40,6 +40,11 @@ PINOUT = {
     '555': {'GND': 1, 'TRIG': 2, 'OUT': 3, 'RESET': 4, 'CTRL': 5, 'THR': 6, 'DIS': 7, 'VCC': 8},
     # a common-cathode 0.56" digit (5161AS style): pins 1–5 along the bottom, 6–10 along the top
     'digit': {'e': 1, 'd': 2, 'K1': 3, 'c': 4, 'DP': 5, 'b': 6, 'a': 7, 'K2': 8, 'f': 9, 'g': 10},
+    # a DIP switch: position k joins pin k (bottom row) and the pin across from it (top row)
+    'dip8': {str(k): k for k in range(1, 17)}, 'dip4': {str(k): k for k in range(1, 9)},
+    # a bussed resistor network (SIP): pin 1 is common to all, one resistor to each other pin
+    'rn9': {str(k): k for k in range(1, 10)}, 'rn5': {str(k): k for k in range(1, 6)},
+    'toggle': {'1': 1, '2': 2},
     'button': {'1': 1, '2': 2}, 'R': {'1': 1, '2': 2}, 'C': {'+': 1, '-': 2}, 'pot': {'1': 1, 'W': 2},
 }
 # pins that drive their net (everything else is an input)
@@ -64,13 +69,17 @@ CHIPS = {
     'U13': ('74x377', 'IR', 'ir', 69, 16),
     'U14': ('74x74', 'B latches', 'buttons', 4, 25), 'U15': ('74x244', 'buttons → data', 'buttons', 15, 25),
     'U16': ('74x157', 'A mux 0–3', 'amux', 29, 25), 'U17': ('74x157', 'A mux 4–7', 'amux', 40, 25),
-    'U18': ('74x377', 'A', 'areg', 51, 25), 'U19': ('74x02', 'A = 0 ?', 'zero', 65, 25), 'U20': ('74x21', 'A = 0 ?', 'zero', 76, 25),
+    'U18': ('74x377', 'A', 'areg', 51, 25), 'U19': ('74x02', 'A = 0 ?', 'zero', 65, 25), 'U20': ('74x21', 'A = 0 ?, write', 'zero', 76, 25),
     'U21': ('74x86', 'SUB: flip m', 'adder', 4, 34), 'U22': ('74x86', 'SUB: flip m', 'adder', 15, 34),
     'U23': ('74x283', 'adder 0–3', 'adder', 26, 34), 'U24': ('74x283', 'adder 4–7', 'adder', 37, 34),
     'U25': ('DM9368', 'high digit', 'display', 65, 34), 'U26': ('DM9368', 'low digit', 'display', 77, 34),
+    # the program loader, in the room at the front: switches or CPU onto the RAM's address and data pins
+    'U27': ('74x157', 'load data 0–3', 'loader', 32, 46), 'U28': ('74x157', 'load data 4–7', 'loader', 43, 46),
+    'U29': ('74x157', 'load address', 'loader', 54, 46),
 }
 ROWS = [(2, 12, ['U1', 'U2', 'U3', 'U4', 'U5', 'U6']), (14, 21, ['U7', 'U8', 'U9', 'U10', 'U11', 'U12', 'U13']),
-        (23, 30, ['U14', 'U15', 'U16', 'U17', 'U18', 'U19', 'U20']), (32, 39, ['U21', 'U22', 'U23', 'U24', 'U25', 'U26'])]
+        (23, 30, ['U14', 'U15', 'U16', 'U17', 'U18', 'U19', 'U20']), (32, 39, ['U21', 'U22', 'U23', 'U24', 'U25', 'U26']),
+        (44, 51, ['U27', 'U28', 'U29'])]
 # other parts: ref: (type, value, {pin: (x, y)})
 PARTS = {
     'DS1': ('digit', 'high digit', None), 'DS2': ('digit', 'low digit', None),
@@ -83,6 +92,23 @@ PARTS = {
     'RV1': ('pot', '100 kΩ', {'1': (3, 7), 'W': (4, 7)}),
     'C28': ('C', '10 µF', {'+': (13, 9), '-': (13, 11)}), 'C29': ('C', '10 nF', {'+': (11, 9), '-': (11, 11)}),
 }
+# the loader's front panel: DATA and ADDRESS DIP switches (their top pins are the signals,
+# the bottom pins go to +5 V), a pull-down network above each, WRITE and the LOAD/RUN switch
+def _dip(x, n, y=56):
+    return {**{str(k): (x + k - 1, y + 3) for k in range(1, n + 1)}, **{str(2 * n + 1 - k): (x + k - 1, y) for k in range(1, n + 1)}}
+
+
+def _sip(x1, n, y=53):
+    """Pin 1 at x1, the others leftwards, one above each switch."""
+    return {str(k): (x1 - k + 1, y) for k in range(1, n + 1)}
+
+
+PARTS.update({
+    'SW4': ('dip8', 'DATA', _dip(31, 8)), 'RN1': ('rn9', '8 × 10 kΩ', _sip(39, 9)),
+    'SW5': ('dip4', 'ADDRESS', _dip(42, 4)), 'RN2': ('rn5', '4 × 10 kΩ', _sip(46, 5)),
+    'SW6': ('button', 'WRITE', {'1': (49, 56), '2': (51, 58)}), 'R6': ('R', '10 kΩ', {'1': (53, 52), '2': (53, 56)}),
+    'SW7': ('toggle', 'LOAD / RUN', {'1': (57, 56), '2': (57, 58)}),
+})
 DIGIT_AT = {'DS1': (66, 43), 'DS2': (78, 43)}
 for d, (x, y) in DIGIT_AT.items():
     pins = {**{n: (x + n - 1, y + 7) for n in range(1, 6)}, **{n: (x + 10 - n, y) for n in range(6, 11)}}
@@ -158,7 +184,8 @@ con('clk_n', 'U4.2Y', 'U6.1A', 'U4.3B', desc='~clk~: the gated clock, inverted')
 con('clk', 'U6.1Y', 'U2.1CLK', 'U7.CLK', 'U13.CLK', 'U18.CLK', desc='clk: PC, IR, A and the phase flip-flop step on its rising edge')
 # phase and halt flip-flops
 con('reset_n', 'SW3.1', 'R3.2', 'C30.+', 'U2.1CLR', 'U2.2CLR', 'U7.CLR', 'U14.1CLR', 'U14.2CLR',
-    desc='~reset~: low while RESET is pressed (and briefly at power-up)')
+    'SW7.1', 'SW6.2', 'U27.S', 'U28.S', 'U29.S',
+    desc='~reset~ (= ~run~): low while RESET is pressed, LOAD/RUN is at LOAD (and briefly at power-up); low also hands the RAM to the loader')
 tie('VCC', 'R3.1')
 tie('GND', 'SW3.2', 'C30.-')
 con('execute', 'U2.1Q', 'U8.S', 'U13.E', desc='EXECUTE ① ⑥: address mux select, IR load (~E~)')
@@ -186,7 +213,8 @@ con('jz_take_n', 'U4.1Y', 'U5.1B', desc='¬(JZ & Z)')
 con('LOAD_n', 'U5.1Y', 'U7.LOAD', desc='~LOAD~ ②: PC loads n')
 con('CS_n', 'U6.2Y', 'U9.CS', 'U10.CS', desc='~CS~ ④: RAM off during BTN')
 con('STA', 'U6.3Y', 'U4.3A', desc='STA')
-con('WE_n', 'U4.3Y', 'U9.WE', 'U10.WE', desc='~WE~ ⑤: RAM write')
+con('sta_we_n', 'U4.3Y', 'U20.2A', desc='~WE~ from STA')
+con('WE_n', 'U20.2Y', 'U9.WE', 'U10.WE', desc='~WE~ ⑤: RAM write, from STA or the WRITE button')
 con('SUB', 'U6.4Y', 'U23.C0', *[f'U21.{p}' for p in X86B], *[f'U22.{p}' for p in X86B], desc='SUB ⑩: flip m, carry in')
 con('amux_s', 'U4.4Y', 'U16.S', 'U17.S', desc='⑦ A input mux select: ADD or SUB')
 con('lda_add_n', 'U5.2Y', 'U5.4A', desc='~LDA~ & ~ADD~')
@@ -197,7 +225,9 @@ tie('GND', 'U6.6A')
 bus('n{i}', 4, [['U13.1Q', 'U13.2Q', 'U13.3Q', 'U13.4Q'], ['U7.A', 'U7.B', 'U7.C', 'U7.D'], P('U8', MUXB)],
     'operand n bit {i}: IR to the PC and the address mux')
 bus('pc{i}', 4, [['U7.QA', 'U7.QB', 'U7.QC', 'U7.QD'], P('U8', MUXA)], 'PC bit {i}')
-bus('addr{i}', 4, [P('U8', MUXY), ['U9.A0', 'U9.A1', 'U9.A2', 'U9.A3'], ['U10.A0', 'U10.A1', 'U10.A2', 'U10.A3']], 'memory address bit {i}')
+bus('addr{i}', 4, [P('U8', MUXY), P('U29', MUXB)], 'address mux bit {i}: to the loader')
+bus('ma{i}', 4, [P('U29', MUXY), ['U9.A0', 'U9.A1', 'U9.A2', 'U9.A3'], ['U10.A0', 'U10.A1', 'U10.A2', 'U10.A3']],
+    'memory address bit {i}: the CPU’s, or the ADDRESS switches while loading')
 tie('GND', 'U8.G')
 # memory: its inverted outputs, shared with the button buffer, through the inverters onto the data lines
 ON = ['U9.O1', 'U9.O2', 'U9.O3', 'U9.O4', 'U10.O1', 'U10.O2', 'U10.O3', 'U10.O4']
@@ -226,13 +256,13 @@ bus('amux{i}', 8, [P('U16', MUXY) + P('U17', MUXY), P('U18', D377)], 'A input mu
 tie('GND', 'U16.G', 'U17.G')
 NORIN = ['U19.1A', 'U19.1B', 'U19.2A', 'U19.2B', 'U19.3A', 'U19.3B', 'U19.4A', 'U19.4B']
 bus('a{i}', 8, [P('U18', Q377), ['U23.A1', 'U23.A2', 'U23.A3', 'U23.A4', 'U24.A1', 'U24.A2', 'U24.A3', 'U24.A4'],
-                ['U9.D1', 'U9.D2', 'U9.D3', 'U9.D4', 'U10.D1', 'U10.D2', 'U10.D3', 'U10.D4'], NORIN,
+                P('U27', MUXB) + P('U28', MUXB), NORIN,
                 ['U26.A0', 'U26.A1', 'U26.A2', 'U26.A3', 'U25.A0', 'U25.A1', 'U25.A2', 'U25.A3']],
-    'A bit {i}: to adder, RAM, zero detector, display')
+    'A bit {i}: to adder, loader (RAM write data), zero detector, display')
 # zero detector
 for k, (y, a) in enumerate([('1Y', '1A'), ('2Y', '1B'), ('3Y', '1C'), ('4Y', '1D')]):
     con(f'nor{k}', f'U19.{y}', f'U20.{a}', desc=f'a{2 * k}, a{2 * k + 1} both 0')
-tie('GND', 'U20.2A', 'U20.2B', 'U20.2C', 'U20.2D')
+tie('VCC', 'U20.2C', 'U20.2D')     # its second AND-4 is the loader's write gate
 # display
 for u, ds in (('U25', 'DS1'), ('U26', 'DS2')):
     for s in 'abcdefg':
@@ -240,6 +270,16 @@ for u, ds in (('U25', 'DS1'), ('U26', 'DS2')):
     tie('VCC', f'{u}.RBI')
     tie('GND', f'{ds}.K1', f'{ds}.K2')
 
+# the program loader
+bus('wd{i}', 8, [P('U27', MUXY) + P('U28', MUXY), ['U9.D1', 'U9.D2', 'U9.D3', 'U9.D4', 'U10.D1', 'U10.D2', 'U10.D3', 'U10.D4']],
+    'RAM write data bit {i}: A, or the DATA switches while loading')
+bus('swd{i}', 8, [[f'SW4.{16 - (7 - i)}' for i in range(8)], [f'RN1.{i + 2}' for i in range(8)], P('U27', MUXA) + P('U28', MUXA)],
+    'DATA switch {i}: high when on')
+bus('swa{i}', 4, [[f'SW5.{8 - (3 - i)}' for i in range(4)], [f'RN2.{i + 2}' for i in range(4)], P('U29', MUXA)],
+    'ADDRESS switch {i}: high when on')
+tie('VCC', *[f'SW4.{k}' for k in range(1, 9)], *[f'SW5.{k}' for k in range(1, 5)], 'R6.1')
+tie('GND', 'RN1.1', 'RN2.1', 'SW7.2', 'U27.G', 'U28.G', 'U29.G')
+con('write_n', 'SW6.1', 'R6.2', 'U20.2B', desc='~write~: low while WRITE is pressed in LOAD (its other leg is on ~reset~)')
 
 
 def chain(ends):

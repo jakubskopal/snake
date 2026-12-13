@@ -96,6 +96,15 @@ left  = font[d >> 4];   // font: the table''',
 if (v < VCC / 3)     out = 1;   // charge
 if (v > 2 * VCC / 3) out = 0;   // drain
 // out flips about once a second''',
+    'loader': r'''
+// ~reset~ is low while LOAD/RUN is at LOAD
+// (and while RESET is held): the CPU waits
+addr_pins = ~reset~ ? cpu_addr : sw_addr;   // 74x157
+data_pins = ~reset~ ? a : sw_data;          // 2 × 74x157
+// WRITE's other leg is on ~reset~, so:
+~write~ = !(write && !~reset~);
+~WE~ = sta_we_n && ~write~;                 // 74x21
+if (!~WE~) mem[addr_pins] = data_pins;''',
     'control': r'''
 // at every rising clk edge:
 ex = !ex;                // EXECUTE, FETCH, ...
@@ -104,7 +113,8 @@ addr_sel = ex;                            // ①
 pc_load  = ex && (op==JMP || op==JZ && Z); // ②
 pc_count = !ex;                           // ③
 ram_off  = ex && op==BTN;                 // ④
-ram_we   = ex && op==STA && !clk;         // ⑤
+ram_we   = ex && op==STA && !clk          // ⑤
+           || write_pressed_in_load;      //   (loader)
 ir_load  = !ex;                           // ⑥
 a_sel    = ex && (op==ADD || op==SUB);    // ⑦
 a_load   = ex && (op==LDA || op==ADD
@@ -135,11 +145,11 @@ def memory():
     b = []
     # ---- block view
     b.append(text(60, 200, 'The module', 26, INK, HEAD, weight=700))
-    b.append(arrow_in(60, 290, 236, 'address') + wmark(170, 290, 4))
+    b.append(arrow_in(60, 290, 236, 'address') + wmark(170, 290, 4) + mono(60, 320, 'via the loader', 16, DIM))
     b.append(box(240, 230, 300, 120, '2 × 74x189', '16 rows × 4 bits each', AMB))
     b.append(wire('M330 178V226', PINK, arrow=True) + text(338, 196, ov('CS'), 20, PINK, MONO, weight=700))
     b.append(wire('M450 178V226', PINK, arrow=True) + text(458, 196, ov('WE'), 20, PINK, MONO, weight=700))
-    b.append(wire('M300 410V354', DIM, arrow=True) + mono(110, 432, 'write data from A', 19, DIM) + wmark(300, 382, 8))
+    b.append(wire('M300 410V354', DIM, arrow=True) + mono(60, 432, 'write data: A, via the loader', 19, DIM) + wmark(300, 382, 8))
     b.append(wire('M540 290H640') + mono(552, 280, ov('O'), 19, DIM) + wmark(600, 290, 8))
     b.append(dot(640, 290))
     b.append(wire('M640 410V296', DIM, arrow=True) + mono(560, 432, '74x244 from B · buttons', 19, DIM) + wmark(640, 372, 8))
@@ -213,6 +223,7 @@ def memory():
         '**Read**: ~CS~ low, ~WE~ high. The selected row’s bit passes the AND, the OR collects the one active row, and the tri-state buffer drives the ~O~ pin.',
         'The 74x189 gives the bit back **inverted** (~O~), so a 74x04 inverter turns it right way round onto the data lines. Two chips side by side make 8 bits: same address, ~CS~ and ~WE~, bits 0–3 and 4–7.',
         'During BTN, ~CS~ goes high: the buffers let go of ~O~ (high impedance) and the 74x244 drives that node instead, so the buttons reach the data lines through the same inverters.',
+        'At power-up every cell holds a random value. The **loader** puts the program in: its muxes sit in front of the address and write-data pins and, while LOAD/RUN is at LOAD, hand them to switches.',
     ]
     notes = notes + incode('memory')
     return page('Memory', [('2 × ', '74x189'), ' + ', ('2 × ', '74x04')],
@@ -684,7 +695,7 @@ def zero():
              'A **NOR** gate gives 1 only when both its inputs are 0. One 74x02 has four of them, so each checks a pair of bits: a0 and a1, a2 and a3, and so on.',
              'A **4-input AND** gives 1 only when all four NORs say “both zero”. That is Z.',
              'Control uses Z for JZ: wire ② loads the PC only when the instruction is JZ and Z = 1.',
-             'No clock: Z follows A continuously. The 74x21 has a second 4-input AND gate that stays unused.']
+             'No clock: Z follows A continuously. The 74x21 has a second 4-input AND gate: the loader uses it to let WRITE reach ~WE~.']
     notes = notes + incode('zero')
     return page('A = 0 ? (zero detector)', [('', '74x02'), ' + ', ('', '74x21')], 'One wire that says whether A is zero.', ''.join(b), notes)
 
@@ -867,6 +878,98 @@ def clock():
     return page('Clock', [('', '555')], 'A timer chip wired as an oscillator: the heartbeat.', ''.join(b), notes)
 
 
+# =============================================================== Loader
+def dip_row(x, y, v, n, s=1.0):
+    """n switches, bit n-1 on the left; a knob up (amber) is on = 1."""
+    o = ''
+    for k in range(n):
+        on = (v >> (n - 1 - k)) & 1
+        xx = x + k * 22 * s
+        o += f'<rect x="{xx:g}" y="{y:g}" width="{16 * s:g}" height="{26 * s:g}" rx="2" fill="#6E1E24" stroke="#A8323A" stroke-width="1.5"/>'
+        o += f'<rect x="{xx + 2 * s:g}" y="{y + (2 if on else 14) * s:g}" width="{12 * s:g}" height="{10 * s:g}" rx="1.5" fill="{AMB if on else "#C9D1DE"}"/>'
+    return o
+
+
+@module
+def loader():
+    b = []
+    b.append(text(60, 200, 'The module', 26, INK, HEAD, weight=700))
+    # front panel, on the left: two DIP switches (on = +5 V, a 10 kΩ network pulls each line to 0)
+    b.append(box(130, 340, 160, 80, None, None, '#A8323A') + dip_row(144, 350, 0x1E, 8, .75) + mono(210, 408, 'DATA ×8', 15, INK, 'middle', 700))
+    b.append(box(130, 500, 160, 80, None, None, '#A8323A') + dip_row(177, 510, 0x5, 4, .75) + mono(210, 568, 'ADDRESS ×4', 15, INK, 'middle', 700))
+    b.append(mono(130, 446, 'on = +5 V, off = 0', 14, DIM) + mono(130, 464, '(10 kΩ pull-downs)', 14, DIM))
+    # WRITE button: one leg on write_n (pulled up), the other on reset_n
+    b.append('<circle cx="80" cy="300" r="24" fill="#1E2534" stroke="#F2A93B" stroke-width="2.5"/>' + mono(80, 305, 'WRITE', 12, INK, 'middle', 700))
+    b.append(wire('M80 276V250H660V302H700', AMB) + text(130, 242, ov('write') + '  (10 kΩ to +5 V)', 16, AMB, MONO))
+    b.append(wire('M80 324V700', AMB) + dot(80, 700, PINK))
+    # LOAD/RUN: a toggle from reset_n to ground
+    b.append(wire('M200 700V740', PINK) + wire('M200 740L228 770', TXT, 3) + dot(200, 740, TXT, 4) + dot(232, 776, TXT, 4))
+    b.append(wire('M232 776V800') + wire('M216 800H248') + wire('M222 808H242') + wire('M228 816H236'))
+    b.append(text(256, 772, 'LOAD / RUN', 17, INK, SANS, weight=700) + mono(256, 794, 'closed = LOAD', 15, DIM))
+    # the reset_n bus: the mux selects
+    b.append(wire('M60 700H700', PINK) + dot(200, 700, PINK))
+    b.append(text(710, 706, ov('reset') + ' = ' + ov('run'), 18, PINK, MONO, weight=700))
+    b.append(mono(420, 732, '0: the RAM listens to the switches', 15, PINK) + mono(420, 752, 'RESET and power-up pull it low too', 15, DIM))
+    # data mux
+    b.append(box(420, 330, 230, 120, '2 × 74x157' + WJ, 'data', TEAL))
+    b.append(wire('M290 370H416', DIM, arrow=True) + wmark(350, 370, 8) + mono(428, 376, 'A', 16, DIM))
+    b.append(wire('M330 420H416', TXT, arrow=True) + text(324, 426, 'A reg', 16, TXT, MONO, 'end', 700) + mono(428, 426, 'B', 16, DIM))
+    b.append(wire('M670 700V475H535V454', PINK, arrow=True) + mono(545, 470, 'S', 16, PINK) + dot(670, 700, PINK))
+    b.append(wire('M650 390H816', DIM, arrow=True) + wmark(740, 390, 8) + mono(664, 380, 'D pins', 15, DIM))
+    # address mux
+    b.append(box(420, 500, 230, 120, '74x157' + WJ, 'address', TEAL))
+    b.append(wire('M290 540H416', DIM, arrow=True) + wmark(350, 540, 4) + mono(428, 546, 'A', 16, DIM))
+    b.append(wire('M330 600H416', BLUE, arrow=True) + text(324, 606, 'PC / n', 16, BLUE, MONO, 'end', 700) + mono(428, 606, 'B', 16, DIM))
+    b.append(wire('M535 700V624', PINK, arrow=True) + mono(545, 640, 'S', 16, PINK) + dot(535, 700, PINK))
+    b.append(wire('M650 560H816', BLUE, arrow=True) + wmark(760, 560, 4, BLUE) + mono(690, 550, 'A0–A3', 15, DIM))
+    # write gate: the spare AND-4 of the 74x21
+    g, i, o = g_and(700, 290); b.append(g)
+    b.append(wire(f'M690 210V{i[0][1]}H{i[0][0]}', PINK) + text(700, 214, ov('WE') + ' from STA ⑤', 15, PINK, MONO))
+    b.append(mono(700, 340, '½ 74x21' + WJ, 14, DIM))
+    b.append(wire(f'M{o[0]} {o[1]}H930V326', PINK, arrow=True) + text(940, 310, ov('WE'), 18, PINK, MONO, weight=700))
+    # the RAM
+    b.append('<a href="memory.svg">' + box(820, 330, 220, 290, 'Memory', '2 × 74x189' + WJ, AMB) + '</a>')
+    b.append(wire('M1040 475H1110', DIM, arrow=True) + mono(1050, 465, ov('O'), 16, DIM) + mono(1118, 470, '→ data lines', 15, DIM) + mono(1118, 490, '(read)', 15, DIM))
+    # what the select does
+    tx, ty = 880, 660
+    b.append(box(tx, ty, 380, 130, None, None, DIM))
+    b.append(text(tx + 20, ty + 36, ov('reset'), 18, PINK, MONO, weight=700) + mono(tx + 100, ty + 36, 'the RAM sees', 18, INK, weight=700))
+    b.append(mono(tx + 20, ty + 74, '0', 18, PINK) + mono(tx + 100, ty + 74, 'switches; WRITE writes', 17, TXT))
+    b.append(mono(tx + 20, ty + 108, '1', 18, PINK) + mono(tx + 100, ty + 108, 'the CPU, as before', 17, TXT))
+
+    # keying in a program
+    rows = [(0x0, 0x1E, 'LDA [E]'), (0x1, 0x2F, 'ADD [F]'), (0x2, 0x4D, 'STA [D]'), (0x3, 0x1D, 'LDA [D]'),
+            (0x4, 0x80, 'DSP'), (0x5, 0x00, 'HLT'), (0xE, 0x07, '7'), (0xF, 0x23, '35')]
+    y0 = 880
+    b.append(text(60, y0, 'Keying in add.hex: one WRITE per cell', 26, INK, HEAD, weight=700))
+    b.append(mono(60, y0 + 34, '1. LOAD/RUN to LOAD.  2. For each row: set the switches, press WRITE.  3. RUN, then RESET.', 17, DIM))
+    hy = y0 + 76
+    for x, t in ((60, 'cell'), (140, 'ADDRESS'), (300, 'DATA'), (540, 'hex'), (620, 'as an instruction')):
+        b.append(mono(x, hy, t, 15, DIM, weight=700))
+    for k, (ad, v, what) in enumerate(rows):
+        y = hy + 18 + k * 36
+        b.append(mono(72, y + 20, f'{ad:X}', 18, INK, weight=700))
+        b.append(dip_row(140, y, ad, 4, .9) + dip_row(300, y, v, 8, .9))
+        b.append(mono(540, y + 20, f'{v:02X}', 18, AMB, weight=700) + mono(620, y + 20, what, 17, TXT))
+    b.append(mono(820, hy + 40, 'Cells the program does not use', 16, DIM) + mono(820, hy + 62, 'can stay as they came up.', 16, DIM))
+    b.append(mono(820, hy + 102, 'Knob up = on = 1.', 16, DIM))
+    H = hy + 18 + len(rows) * 36 + 40
+
+    notes = ['# How it works',
+             'At power-up the RAM holds random bits, so the board needs a way to put a program in. This is the 1970s way, a **front panel**: a switch per bit and a button to store them, as on the Altair 8800 and the PDP-8.',
+             '**LOAD / RUN** at LOAD grounds ~reset~, the wire RESET pulls low. The CPU waits in FETCH at address 0 with no instruction decoded, so it never writes the RAM.',
+             'Low ~reset~ also flips three **74x157** muxes in front of the RAM: its address pins see the ADDRESS switches, its data pins the DATA switches instead of A.',
+             '**WRITE** pulls ~write~ low, and the spare AND-4 of the 74x21 passes that to ~WE~: the RAM stores the switches. WRITE gets its ground through ~reset~, so in RUN it does nothing. Contact bounce only writes the same byte again.',
+             'Each switch connects its line to +5 V; a 10 kΩ resistor network pulls it to 0 otherwise, so on = 1. (74LS inputs want 1 kΩ there; 74HC is fine with 10 kΩ.)',
+             'Back to RUN and press RESET: ~reset~ rises, the muxes hand the RAM back to the CPU, and it starts at address 0.',
+             '# Why this way',
+             'Three chips and a spare gate, no programmer, nothing hidden: you watch every bit go in. The cost is 16 cells by hand at each power-up, about a minute, gone at power-off.',
+             'An EEPROM that copies itself in at reset would start on its own, but it needs a 28C16, a counter and sequencing logic (about six chips) and an EEPROM programmer.']
+    notes = notes + incode('loader')
+    return page('Program loader', [('3 × ', '74x157'), ' + ', ('½ ', '74x21')],
+                'Switches and a WRITE button that put a program into the empty RAM.', ''.join(b), notes, H=H)
+
+
 # =============================================================== Control
 def tag(x, y, name):
     return mono(x, y, name, 14, DIM)
@@ -933,7 +1036,7 @@ def control():
     g, i, o = g_not(240, 886); b.append(g + tag(240, 862, '74x04') + label_in(240, 886, ov('STA')))
     g, j, p = g_nand(380, 900); b.append(g + tag(380, 870, '74x00'))
     b.append(wire(f'M{o[0]} 886H{j[0][0]}') + label_in(j[1][0], j[1][1], ov('clk'), BLUE))
-    b.append(out_num(p[0], 900, 560, 5, 'RAM write (' + ov('WE') + ')'))
+    b.append(out_num(p[0], 900, 560, 5, 'RAM write (' + ov('WE') + ')') + mono(600, 928, '…AND ' + ov('write') + ', the loader’s', 15, DIM))
     # ⑩ SUB = NOT SUB̄
     g, i, o = g_not(320, 990); b.append(g + tag(320, 966, '74x04') + label_in(320, 990, ov('SUB')))
     b.append(out_num(o[0], 990, 560, 10, 'SUB'))
@@ -960,7 +1063,7 @@ def control():
     lines = [(None, '~clk~ = ¬(~halted~ & 555),  clk = ¬~clk~', 'the 555 passes only while not halted'),
              (2, 'PC ~LOAD~ = ~JMP~ & ¬(¬~JZ~ & Z)', 'PC loads on JMP | JZ & Z'),
              (4, 'RAM ~CS~ = ¬~BTN~', '= BTN: RAM off'),
-             (5, 'RAM ~WE~ = ¬(¬~STA~ & ~clk~)', 'writes on STA while clk is low'),
+             (5, 'RAM ~WE~ = ¬(¬~STA~ & ~clk~) & ~write~', 'STA while clk is low; WRITE in LOAD'),
              (10, 'SUB = ¬~SUB~', '= SUB'),
              (7, 'A mux S = ¬(~ADD~ & ~SUB~)', '= ADD | SUB'),
              (8, 'A ~E~ = (~LDA~ & ~ADD~) & (~SUB~ & ~BTN~)', 'A loads on LDA | ADD | SUB | BTN'),
@@ -981,7 +1084,8 @@ def control():
              '**Decode.** The 74x154 makes one of 16 wires low for the opcode. It is enabled only in EXECUTE (~G1~ = FETCH), so in FETCH no instruction acts.',
              '**Gates.** The decoder outputs are active low, so “ADD or SUB” is a NAND of ~ADD~ and ~SUB~, and “none of LDA, ADD, SUB, BTN” is an AND of all four.',
              '⑤ ~WE~ is low only while clk is low in a STA tick, so the address is steady before the RAM writes.',
-             'Used: 4 NAND, 4 AND, 5 of the 6 NOT gates.']
+             'Used: 4 NAND, 4 AND, 5 of the 6 NOT gates.',
+             '**Loading.** While a program is keyed in, the LOAD/RUN switch holds ~reset~ low, so the CPU waits in FETCH at address 0. ⑤ passes through the **loader**’s AND gate, where WRITE can pull ~WE~ low too.']
     notes = notes + incode('control')
     return page('Control', [('', '74x74'), ' + ', ('', '74x154'), ' + ', ('', '74x00'), ' + ', ('', '74x08'), ' + ', ('', '74x04')],
                 'Two flip-flops, a decoder and a handful of gates: the CPU’s conductor.', ''.join(b), notes, H=H)

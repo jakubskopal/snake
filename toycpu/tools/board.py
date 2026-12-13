@@ -1,4 +1,4 @@
-"""The whole CPU laid out on one perfboard, to scale: where each of the 26 chips goes.
+"""The whole CPU laid out on one perfboard, to scale: where each of its chips goes.
 
     python3 board.py --deck deck
 
@@ -74,9 +74,9 @@ def chip(t, role, link, x, y, ref, v, g):
 
 
 # wire colours by what they carry
-GROUPS = [('data', AMB, lambda n: re.match(r'dn?\d$', n)),
+GROUPS = [('data', AMB, lambda n: re.match(r'(dn?|wd|swd)\d$', n)),
           ('A, adder', TEAL, lambda n: re.match(r'(a|amux|sum|m)\d$', n) or n == 'carry'),
-          ('address', BLUE, lambda n: re.match(r'(addr|pc|n|op)\d$', n)),
+          ('address', BLUE, lambda n: re.match(r'(addr|ma|swa|pc|n|op)\d$', n)),
           ('clock', INK, lambda n: n in ('clk', 'clk_n', 'osc', 'halted_n')),
           ('segments', '#B39DDB', lambda n: n.startswith('DS')),
           ('control', PINK, lambda n: True)]
@@ -147,6 +147,37 @@ def resistor(i, j, label='10k'):
             + text(x + 8, y + P * 2.4, label, 10, DIM, MONO))
 
 
+def dip(i, j, n, name):
+    """A DIP switch of n positions, pins in rows j and j + 3; on is up, towards the chips."""
+    x0, x1 = hx(i) - P * .5, hx(i + n - 1) + P * .5
+    y0, y1 = hy(j) + P * .3, hy(j + 3) - P * .3
+    s = f'<rect x="{x0:g}" y="{y0:g}" width="{x1 - x0:g}" height="{y1 - y0:g}" rx="2" fill="#A8323A" stroke="#D0545C" stroke-width="1.5"/>'
+    for k in range(n):
+        for yy in (j, j + 3):
+            s += f'<rect x="{hx(i + k) - 3.5:g}" y="{hy(yy) - 3.5:g}" width="7" height="7" fill="{PIN}"/>'
+        s += (f'<rect x="{hx(i + k) - 4:g}" y="{y0 + 4:g}" width="8" height="14" rx="1.5" fill="#6E1E24"/>'
+              f'<rect x="{hx(i + k) - 3:g}" y="{y0 + 5:g}" width="6" height="6" rx="1" fill="#F4F1EA"/>')
+    s += text((x0 + x1) / 2, y1 - 3, name, 10, INK, SANS, 'middle', 700)
+    return s
+
+
+def sip(i1, n, j, label):
+    """A bussed resistor network standing in one row of holes, pin 1 (marked) at column i1."""
+    x0, x1 = hx(i1 - n + 1) - P * .45, hx(i1) + P * .45
+    s = f'<rect x="{x0:g}" y="{hy(j) - P * .42:g}" width="{x1 - x0:g}" height="{P * .84:g}" rx="3" fill="#C9A23A"/>'
+    s += f'<circle cx="{hx(i1):g}" cy="{hy(j):g}" r="2.2" fill="{BODY}"/>'
+    return s + text((x0 + x1) / 2 - P * .5, hy(j) + 4, label, 9.5, BODY, MONO, 'middle', 700)
+
+
+def toggle_switch(i, j, name):
+    """A panel toggle switch: lever up is LOAD."""
+    x, y = hx(i), hy(j)
+    return (f'<rect x="{x - P * 1.5:g}" y="{y - P * .5:g}" width="{P * 3:g}" height="{P * 3:g}" rx="3" fill="#2A2F38" stroke="{DIM}" stroke-width="1.5"/>'
+            f'<circle cx="{x:g}" cy="{y + P:g}" r="{P * .7:g}" fill="#7E8796"/>'
+            f'<path d="M{x:g} {y + P:g}V{y - P * .2:g}" stroke="{INK}" stroke-width="4" stroke-linecap="round"/>'
+            + text(x, y + P * 3.6, name, 13, INK, SANS, 'middle', 700))
+
+
 def digit(i, j, link):
     """A 0.56 inch 7-segment digit: 5 pins top and bottom, 0.6 inch apart."""
     x0, y0 = hx(i) - P * .5, hy(j) - P * .5
@@ -171,11 +202,14 @@ def draw(wired):
     # power: a +5 V rail above each row of chips and a ground rail below it,
     # joined by a +5 V bus down the left edge and a ground bus down the right edge
     vtop, vbot = ROWS[0][0], ROWS[-1][0]
-    b.append(f'<path d="M{hx(1):g} {hy(vtop):g}V{hy(44):g}" stroke="{GREEN}" stroke-width="4"/>')
+    b.append(f'<path d="M{hx(1):g} {hy(vtop):g}V{hy(60):g}" stroke="{GREEN}" stroke-width="4"/>')
     b.append(f'<path d="M{hx(NX - 2):g} {hy(ROWS[0][1]):g}V{hy(55):g}" stroke="{RED}" stroke-width="4"/>')
-    for v, g, _ in ROWS:
+    for v, g, _ in ROWS[:-1]:
         b.append(rail(v, GREEN, 1, NX - 4) + rail(g, RED, 3, NX - 2))
-    b.append(rail(44, GREEN, 1, 28) + rail(55, RED, 3, NX - 2))
+    # the front: +5 V along row 44 (pull-ups and the loader's chips), ground along row 55,
+    # the loader's own ground rail on row 51 joining it, and +5 V for the switches on row 60
+    b.append(rail(44, GREEN, 1, 62) + rail(55, RED, 3, NX - 2) + rail(51, RED, 30, 62) + rail(60, GREEN, 1, 46))
+    b.append(f'<path d="M{hx(62):g} {hy(51):g}V{hy(55):g}" stroke="{RED}" stroke-width="4"/>')
     for v, g, chips in ROWS:
         for c in chips:
             b.append(chip(*c, v, g))
@@ -197,11 +231,13 @@ def draw(wired):
     b.append(f'<a href="control.svg">{button(21, 47, "RESET", "#5A6273")}{resistor(26, 44)}</a>')
     b.append(f'<circle cx="{hx(28):g}" cy="{hy(49):g}" r="{P * .8:g}" fill="#1D3B57" stroke="{DIM}" stroke-width="1.5"/>' + text(hx(28), hy(51) + 2, '1 µF', 10, DIM, MONO, 'middle'))
     b.append(digit(66, 43, 'display') + digit(78, 43, 'display'))
-    # free room: the RAM starts empty, so a real board needs a way to load the program
-    fx0, fy0, fx1, fy1 = hx(31) - P / 2, hy(43) - P / 2, hx(61) + P / 2, hy(52) + P / 2
-    b.append(f'<rect x="{fx0:g}" y="{fy0:g}" width="{fx1 - fx0:g}" height="{fy1 - fy0:g}" rx="6" fill="none" stroke="{PINK}" stroke-width="2" stroke-dasharray="8 6"/>'
-             + text((fx0 + fx1) / 2, fy0 + 34, 'free: room for a program loader', 16, PINK, SANS, 'middle', 700)
-             + text((fx0 + fx1) / 2, fy0 + 58, 'the RAM is empty at power-up (not designed yet)', 13, DIM, SANS, 'middle'))
+    # the program loader: the RAM is empty at power-up, so the front panel keys a program in
+    pt = lambda r, k: N.PARTS[r][2][k]
+    b.append('<a href="loader.svg">'
+             + sip(pt('RN1', '1')[0], 9, 53, '8 × 10k') + sip(pt('RN2', '1')[0], 5, 53, '4×10k')
+             + dip(31, 56, 8, 'DATA  7 … 0') + dip(42, 56, 4, 'ADDR')
+             + button(49, 56, 'WRITE', AMB) + resistor(53, 52)
+             + toggle_switch(57, 56, 'LOAD / RUN') + '</a>')
     if wired:
         b.append(wires())
     # the wiring list, below the board's left corner
@@ -233,14 +269,16 @@ NOTES = [
     'Signals are **point-to-point wires** on the back, a few hundred of them. Wire-wrap is the 1970s way: tall-pin sockets, 30 AWG wire, a hand tool, no solder per wire.',
     'Etching a double-sided board at home is not worth it: every via drilled by hand. No soldering at all? About six big breadboards hold the same, as in Ben Eater’s build.',
     '# Beyond the chips',
-    'Sockets, 26 × 100 nF, 100 µF and a USB-C 5 V input; a 100 kΩ pot and 10 µF for the clock; three buttons with 10 kΩ pull-ups; two common-cathode digits (the DM9368 needs no resistors). One family throughout: **74HC** or **74LS**.',
+    f'Sockets, {len(N.CHIPS)} × 100 nF, 100 µF and a USB-C 5 V input; a 100 kΩ pot and 10 µF for the clock; three buttons with 10 kΩ pull-ups; two common-cathode digits (the DM9368 needs no resistors). One family throughout: **74HC** or **74LS**.',
+    '# The loader',
+    'The RAM is empty at power-up. At the front, an 8-way and a 4-way **DIP switch**, a **WRITE** button and a **LOAD / RUN** switch key a program in, cell by cell, through three 74x157 muxes: see the loader’s page.',
 ]
 
 
 def main():
     for wired, name, sub in ((False, 'board', 'Where each chip goes on a board you can build at home. Click a chip to open its page.'),
                              (True, 'board-wires', 'Every wire of the wiring list, straight from pin to pin, as if you could see through the board.')):
-        svg, y = page('The board', ['26 chips on one perfboard, to scale'], sub, draw(wired), NOTES, H=1150)
+        svg, y = page('The board', [f'{len(N.CHIPS)} chips on one perfboard, to scale'], sub, draw(wired), NOTES, H=1340)
         os.makedirs(OUT, exist_ok=True)
         open(os.path.join(OUT, name + '.svg'), 'w').write(svg)
         print(name, 'notes end y', round(y))

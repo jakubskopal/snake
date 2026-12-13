@@ -40,13 +40,16 @@ clean:
 	rm -f toycpu_tb.vvp board/board_tb.vvp
 
 # The board: the same programs on board/board_cpu.v, the chip-by-chip model of
-# the wiring list (generated from tools/netlist.py by `make pages`).
+# the wiring list (generated from tools/netlist.py by `make pages`). Its RAM starts
+# unknown: the testbench keys each program in through the loader's switches, and the
+# last run keys add.hex in backwards, F down to 0, so the ADDRESS switches count too.
 board/board_tb.vvp: board/board_cpu.v board/chips.v hex7seg.v toycpu_tb.v
-	iverilog -g2005 -o $@ toycpu_tb.v board/board_cpu.v board/chips.v hex7seg.v
+	iverilog -g2005 -DBOARD -o $@ toycpu_tb.v board/board_cpu.v board/chips.v hex7seg.v
 
 board: board/board_tb.vvp
 	vvp -n $< +prog=countdown.hex +expect=$(COUNTDOWN) | tail -1 | grep -q PASS
 	vvp -n $< +prog=countdown.hex +press=RED +at=40 +press2=GREEN +at2=120 +expect=$(COUNTDOWN) | tail -1 | grep -q PASS
 	vvp -n $< +prog=add.hex +expect=2A | tail -1 | grep -q PASS
 	vvp -n $< +prog=buttons.hex +press=GREEN +at=20 +expect=02 | tail -1 | grep -q PASS
-	@echo "board: 4 PASS"
+	vvp -n $< +prog=add.hex +order=down +expect=2A | tail -1 | grep -q PASS
+	@echo "board: 5 PASS, every program keyed in through the loader"

@@ -8,6 +8,7 @@ so run it after modules.py and gates.py.
 import argparse, html, json, os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from modlib import MN
+from netlist import CHIPS
 
 ap = argparse.ArgumentParser()
 ap.add_argument('--deck', required=True)
@@ -16,7 +17,8 @@ PROJ = os.path.join(ARGS.deck, 'project')
 
 # the overview's colours: amber parts remember (most change on clk), teal parts compute (output follows input)
 REMEMBER = ['pc', 'ir', 'areg', 'control', 'memory', 'buttons', 'display', 'clock']
-COMPUTE = ['addrmux', 'amux', 'adder', 'zero']
+# the loader is three muxes and a gate: its output follows its switches, so it computes
+COMPUTE = ['addrmux', 'amux', 'adder', 'zero', 'loader']
 LATCHES = ['srlatch', 'dlatch', 'dff']
 GATES = ['not', 'nand', 'nand3', 'nor', 'and', 'or', 'and4', 'xor', 'mux', 'buffer', 'comparator']
 
@@ -50,7 +52,7 @@ def slide_title(sid):
 
 deck = json.load(open(os.path.join(ARGS.deck, 'deck.json'), encoding='utf-8'))
 topics = [{'id': 'datapath-control', 'group': 'Overview', 'title': 'The whole CPU: datapath and control'}]
-topics += [{'id': 'modules/board', 'group': 'Overview', 'title': 'The board: 26 chips on one perfboard'},
+topics += [{'id': 'modules/board', 'group': 'Overview', 'title': f'The board: {len(CHIPS)} chips on one perfboard'},
            {'id': 'modules/board-wires', 'group': 'Overview', 'title': 'The board, with every wire'},
            {'id': 'wiring', 'group': 'Overview', 'title': 'Wiring list: every wire, pin by pin', 'page': 'wiring.html'}]
 topics += [{'id': 'slide/' + sid, 'group': 'Slides', 'title': f'{i + 1}. {slide_title(sid)}', 'n': i + 1}
