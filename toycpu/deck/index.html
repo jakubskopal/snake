@@ -60,9 +60,9 @@ body.shownotes #notes{display:block}
 <div id="marks"></div>
 <div id="notes"></div>
 <div id="bar">
-  <button id="prev" aria-label="Previous slide">←</button>
+  <button id="goprev" aria-label="Previous slide">←</button>
   <span id="pos"></span>
-  <button id="next" aria-label="Next slide">→</button>
+  <button id="gonext" aria-label="Next slide">→</button>
   <button id="tbtn">Slides (T)</button>
   <button id="bbtn">☆ Bookmark (B)</button>
   <button id="nbtn">Notes (N)</button>
@@ -224,8 +224,8 @@ body.shownotes #notes{display:block}
     if (e.target.closest('a')) return;    // a link opens its page; the deck stays put
     show(e.clientX < innerWidth / 3 ? i - 1 : i + 1);
   });
-  document.getElementById('prev').onclick = () => show(i - 1);
-  document.getElementById('next').onclick = () => show(i + 1);
+  document.getElementById("goprev").onclick = () => show(i - 1);
+  document.getElementById("gonext").onclick = () => show(i + 1);
   document.getElementById('nbtn').onclick = () => document.body.classList.toggle('shownotes');
   document.getElementById('fbtn').onclick = full;
   document.getElementById('tbtn').onclick = toggleStrip;
