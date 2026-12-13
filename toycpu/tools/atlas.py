@@ -14,7 +14,9 @@ ap.add_argument('--deck', required=True)
 ARGS = ap.parse_args()
 PROJ = os.path.join(ARGS.deck, 'project')
 
-MODULES = ['pc', 'addrmux', 'memory', 'ir', 'amux', 'adder', 'areg', 'zero', 'display', 'buttons', 'control', 'clock']
+# the overview's colours: amber parts remember (most change on clk), teal parts compute (output follows input)
+REMEMBER = ['pc', 'ir', 'areg', 'control', 'memory', 'buttons', 'display', 'clock']
+COMPUTE = ['addrmux', 'amux', 'adder', 'zero']
 LATCHES = ['srlatch', 'dlatch', 'dff']
 GATES = ['not', 'nand', 'nand3', 'nor', 'and', 'or', 'and4', 'xor', 'mux', 'buffer', 'comparator']
 
@@ -51,7 +53,9 @@ topics = [{'id': 'datapath-control', 'group': 'Overview', 'title': 'The whole CP
 topics += [{'id': 'modules/board', 'group': 'Overview', 'title': 'The board: 26 chips on one perfboard'},
            {'id': 'modules/board-wires', 'group': 'Overview', 'title': 'The board, with every wire'},
            {'id': 'wiring', 'group': 'Overview', 'title': 'Wiring list: every wire, pin by pin', 'page': 'wiring.html'}]
-topics += [{'id': 'modules/' + m, 'group': 'Parts of the CPU', 'title': svg_title(f'modules/{m}.svg'), 'chips': svg_chips(f'modules/{m}.svg')} for m in MODULES]
+topics += [{'id': 'modules/' + m, 'group': grp, 'gc': gc, 'title': svg_title(f'modules/{m}.svg'), 'chips': svg_chips(f'modules/{m}.svg')}
+           for grp, gc, ms in (('Parts that remember', '#F2A93B', REMEMBER),
+                               ('Parts that compute', '#4FB3A9', COMPUTE)) for m in ms]
 topics += [{'id': 'modules/' + m, 'group': 'Latches and flip-flops', 'title': svg_title(f'modules/{m}.svg'), 'chips': svg_chips(f'modules/{m}.svg')} for m in LATCHES]
 topics += [{'id': 'modules/gates/' + g, 'group': 'Gates, transistor by transistor', 'title': svg_title(f'modules/gates/{g}.svg'), 'chips': svg_chips(f'modules/gates/{g}.svg')} for g in GATES]
 topics += [{'id': 'slide/' + sid, 'group': 'Slides', 'title': f'{i + 1}. {slide_title(sid)}', 'n': i + 1}
@@ -138,7 +142,7 @@ function buildList(filter) {
   for (const t of TOPICS) {
     const chips = (t.chips || []).join(' · ');
     if (f && !(t.title + ' ' + chips).toLowerCase().includes(f)) continue;
-    if (t.group !== g) { g = t.group; h += `<h2>${g}</h2>`; }
+    if (t.group !== g) { g = t.group; h += t.gc ? `<h2 style="color:${t.gc}">${g}</h2>` : `<h2>${g}</h2>`; }
     h += `<a class="t" href="#${t.id}" data-id="${t.id}">${t.title.replace(/&/g, '&amp;').replace(/</g, '&lt;')}${chips ? `<span class="c">${chips}</span>` : ''}</a>`;
   }
   $('#list').innerHTML = h;
