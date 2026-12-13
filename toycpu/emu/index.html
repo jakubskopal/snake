@@ -72,8 +72,10 @@
   /* one layer deeper */
   .deep { margin-top:20px; }
   .deep .lead { font-size:14px; color:#C9D1DE; margin:0 0 6px; }
-  .phase { display:grid; grid-template-columns: minmax(0,1fr) 250px; gap:10px 22px; align-items:start; margin-top:18px; }
+  .phase { display:grid; grid-template-columns: minmax(0,1fr); gap:10px 22px; align-items:start; margin-top:18px; }
   @media (max-width:820px) { .phase { grid-template-columns:1fr; } }
+  .phase { opacity:.4; transition: opacity .25s; }
+  .phase.now { opacity:1; }
   .phase h3 { grid-column:1/-1; margin:0; font:700 15px var(--mono); color:#E8E4DA; }
   .phase h3 span { color:var(--dim); font-weight:400; }
   .phase svg { width:100%; height:auto; display:block; }
@@ -136,7 +138,7 @@
 
   <div class="card deep">
     <h2>One layer deeper: the last instruction, tick by tick</h2>
-    <p class="lead">The hardware takes two clock ticks per instruction. In FETCH it reads the instruction into IR; in EXECUTE the decoder turns IR’s opcode into control wires ①–⑪ (pink), and they steer the data (amber) between the parts.</p>
+    <p class="lead">The hardware takes two clock ticks per instruction. In FETCH it reads the instruction into IR; in EXECUTE the decoder turns IR’s opcode into control wires ①–⑪ (pink, the switchboard on the right), and they steer the data (amber) between the parts.</p>
     <div id="deep"></div>
   </div>
 
@@ -156,7 +158,7 @@ const PROG = {
 const program = PROG.program;
 
 // ---- the CPU: the same state and switch as emu.ts ----
-let mem, pc, a, b, halted, shown, lastWrite, last;
+let mem, pc, a, b, halted, shown, lastWrite, last, fetched, phase, hl;   // phase: the tick that comes next
 const hex = (v) => v.toString(16).toUpperCase().padStart(2, '0');
 const HEX = (v) => v.toString(16).toUpperCase();
 // One trace line; the column headings go through it too, so they line up.
@@ -169,17 +171,25 @@ const bin8 = (v) => v.toString(2).padStart(8, '0').replace(/(....)(....)/, '$1 $
 function reset() {
   mem = Uint8Array.from(program);
   pc = 0; a = 0; b = 0;
-  halted = false; shown = null; lastWrite = -1; last = null;
+  halted = false; shown = null; lastWrite = -1; last = null; fetched = null; phase = 'fetch'; hl = 0;
   traceLines = [];
   render();
 }
 
-// One instruction. Returns a trace line.
+// One clock tick: FETCH and EXECUTE take one each, as in the hardware.
 function step() {
   if (halted) return;
-  const at = pc;
-  const ir = mem[pc];                 // fetch
-  pc = (pc + 1) & 0xF;
+  if (phase === 'fetch') {            // tick 1: IR = mem[pc], pc + 1
+    fetched = { at: pc, ir: mem[pc] };
+    hl = pc;
+    pc = (pc + 1) & 0xF;
+    lastWrite = -1;
+    phase = 'execute';
+    render();
+    return;
+  }
+  phase = 'fetch';                    // tick 2: the instruction in IR acts
+  const { at, ir } = fetched;
   const op = ir >> 4, n = ir & 0xF;   // decode
   let note = '';
   lastWrite = -1;
@@ -196,6 +206,7 @@ function step() {
     case 0x8: shown = a; note = '-> display'; break;            // DSP
   }
   last = { ...before, aAfter: a, pcAfter: pc };
+  hl = pc;
   addTrace(row(HEX(at), hex(ir), dis(ir), hex(a), bin8(a), String(a), b.toString(2).padStart(2, '0'), String(b)) + (note ? `   <span class="${op === 8 || op === 0 ? 'out' : 'ev'}">${note}</span>` : ''));
   render();
 }
@@ -211,7 +222,7 @@ function tick() { step(); if (halted) setRunning(false); }
 function setRunning(on) {
   running = on && !halted;
   clearInterval(timer); timer = null;
-  if (running) timer = setInterval(tick, 1000 / Number($('speed').value));
+  if (running) timer = setInterval(tick, 500 / Number($('speed').value));
   render();
 }
 
@@ -255,7 +266,7 @@ function drawJumps() {
   let out = '<defs><marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8z" style="fill:#F2A93B;stroke:none;opacity:1"/></marker></defs>';
   for (const j of jumps) {
     const x = R - 10 - j.lane * 7, y1 = Math.round(y(j.from)) + .5, y2 = Math.round(y(j.to)) + .5;
-    out += `<path class="${j.from === pc && !halted ? 'now' : ''}" d="M${R} ${y1}H${x}V${y2}H${R}" marker-end="url(#ah)"/>`;
+    out += `<path class="${j.from === hl && !halted ? 'now' : ''}" d="M${R} ${y1}H${x}V${y2}H${R}" marker-end="url(#ah)"/>`;
   }
   svg.innerHTML = out;
 }
@@ -280,16 +291,17 @@ const ROUTES = {
   ir_ctl: ['M560 71H620', 566, 63], a_dsp: ['M690 234V330', 698, 300], a_add: ['M650 234V300H540V330', 550, 292],
   a_mem: ['M635 234V315H300V260', 400, 309],
 };
-const BADGE = { 1: [150, 172], 2: [120, 40], 3: [150, 40], 4: [300, 150], 5: [340, 150], 6: [550, 40],
-                7: [550, 172], 8: [720, 172], 9: [750, 330], 10: [550, 330], 11: [340, 330] };
+const BADGE = { 1: [18, 203], 2: [120, 40], 3: [150, 40], 4: [300, 150], 5: [340, 150], 6: [550, 40],
+                7: [572, 172], 8: [720, 172], 9: [750, 330], 10: [550, 330], 11: [340, 330] };
 
 function phases(L) {
   const { at, ir, op, n, a, b, m, aAfter, pcAfter } = L;
   const N = HEX(n), z = a === 0;
-  const F = { name: 'FETCH', wires: [3, 6], routes: { pc_am: HEX(at), am_mem: HEX(at), mem_ir: hex(ir) },
-    vals: { PC: `${HEX(at)} → ${HEX((at + 1) & 15)}`, IR: `→ ${hex(ir)}`, MEM: `[${HEX(at)}] = ${hex(ir)}` },
-    say: `① is off, so the address mux passes PC = ${HEX(at)} to the memory. Memory[${HEX(at)}] = ${hex(ir)} goes up the data lines; ⑥ makes IR store it at the clock edge, and ③ makes PC count to ${HEX((at + 1) & 15)}.` };
-  const E = { name: 'EXECUTE', wires: [1], routes: { ir_ctl: HEX(op) }, vals: { IR: `${hex(ir)} = ${dis(ir).replace(/ +/, ' ')}` } };
+  const F = { name: 'FETCH', source: 'from the FETCH flip-flop', wires: [3, 6], routes: { pc_am: HEX(at), am_mem: HEX(at), mem_ir: hex(ir) },
+    vals: { PC: `${HEX(at)} → ${HEX((at + 1) & 15)}`, IR: `→ ${hex(ir)}`, MEM: `[${HEX(at)}] = ${hex(ir)}`, CTL: 'phase = FETCH' },
+    say: `Control’s FETCH/EXECUTE flip-flop drives ③ and ⑥ itself; the decoder is switched off. ① is off, so the address mux passes PC = ${HEX(at)} to the memory. Memory[${HEX(at)}] = ${hex(ir)} goes up the data lines; ⑥ makes IR store it at the clock edge, and ③ makes PC count to ${HEX((at + 1) & 15)}.` };
+  const E = { name: 'EXECUTE', source: 'from the decoder', wires: [1], routes: { ir_ctl: HEX(op) },
+    vals: { IR: `${hex(ir)} = ${dis(ir).replace(/ +/, ' ')}`, CTL: `decodes ${HEX(op)} = ${dis(ir).split(' ')[0]}` } };
   const mem_n = () => { E.routes.n_am = N; E.routes.am_mem = N; E.vals.MEM = `[${N}] = ${hex(m)}`; };
   const toA = () => { E.wires.push(8); E.routes.amx_a = hex(aAfter); E.vals.A = `${hex(a)} → ${hex(aAfter)}`; };
   switch (op) {
@@ -311,7 +323,7 @@ function phases(L) {
                 : `A is ${hex(a)}, not 0, so Z = 0 and ② stays off: no jump, PC keeps ${HEX(pcAfter)}.`; break;
     case 8: E.wires.push(9); E.routes.a_dsp = hex(a); E.vals.DSP = hex(a);
       E.say = `⑨ opens the display latches: they take A = ${hex(a)} and hold it after DSP ends.`; break;
-    case 0: E.vals.CTL = 'HLT: clock stops';
+    case 0: E.vals.CTL = 'HLT: the clock stops';
       E.say = 'The decoder’s HLT output sets the halt flip-flop in Control, which stops the clock. Nothing else moves.'; break;
     default: E.say = 'This opcode is spare: the decoder has an output for it, but no wire uses it.';
   }
@@ -320,8 +332,9 @@ function phases(L) {
 }
 
 function cpuSvg(P) {
-  let s = '<svg viewBox="0 0 900 410" xmlns="http://www.w3.org/2000/svg" font-family="JetBrains Mono, Courier New, monospace">' +
+  let s = '<svg viewBox="0 0 1160 410" xmlns="http://www.w3.org/2000/svg" font-family="JetBrains Mono, Courier New, monospace">' +
     '<defs><marker id="da" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L8 4L0 8z" fill="#F2A93B"/></marker>' +
+    '<marker id="dp" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0L8 4L0 8z" fill="#E879A6"/></marker>' +
     '<marker id="di" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L8 4L0 8z" fill="#3A4458"/></marker></defs>';
   const on = Object.keys(P.routes);
   for (const [k, [d]] of Object.entries(ROUTES)) if (!on.includes(k))
@@ -336,6 +349,23 @@ function cpuSvg(P) {
          `<text x="${x + w / 2}" y="${y + (P.vals[k] ? 26 : h / 2 + 6)}" font-family="Inter, Arial, sans-serif" font-size="17" font-weight="700" text-anchor="middle" fill="#F4F1EA" opacity="${lit ? 1 : .5}">${t}</text>` +
          (P.vals[k] ? `<text x="${x + w / 2}" y="${y + 48}" font-size="14" text-anchor="middle" fill="#F2A93B">${P.vals[k]}</text>` : '');
   }
+  // the switchboard: Control's eleven wires, and each one that is on run to where it acts
+  const SX = 915, row = (k) => 52 + k * 31;
+  s += `<rect x="${SX}" y="4" width="240" height="${row(11) - 10}" rx="8" fill="#161B26" stroke="#E879A6" stroke-width="1.5" stroke-dasharray="5 4"/>` +
+       `<text x="${SX + 14}" y="26" font-size="13" font-weight="700" fill="#E879A6">${P.source}</text>` +
+       `<path d="M870 71H${SX}" stroke="#E879A6" stroke-width="3" marker-end="url(#dp)"/>`;
+  WIRES.forEach((name, k) => {
+    const lit = P.wires.includes(k + 1);
+    s += `<circle cx="${SX + 24}" cy="${row(k)}" r="10" fill="${lit ? '#E879A6' : 'none'}" stroke="${lit ? '#E879A6' : '#3A4458'}" stroke-width="1.5"/>` +
+         `<text x="${SX + 24}" y="${row(k) + 4.5}" font-size="12" font-weight="700" text-anchor="middle" fill="${lit ? '#12161F' : '#5A6478'}">${k + 1}</text>` +
+         `<text x="${SX + 42}" y="${row(k) + 5}" font-size="13" fill="${lit ? '#F4F1EA' : '#5A6478'}">${name}</text>`;
+  });
+  P.wires.forEach((w, i) => {
+    const [bx, by] = BADGE[w], ch = 880 + i * 6, y0 = row(w - 1);
+    // along a gap between the rows of parts: above the top row, between rows 1 and 2, or between rows 2 and 3
+    const gap = by <= 40 ? 10 + i * 5 : by <= 210 ? 116 + i * 6 : 300 + i * 6;
+    s += `<path d="M${SX} ${y0}H${ch}V${gap}H${bx}V${by - 11}" fill="none" stroke="#E879A6" stroke-width="2.2" stroke-dasharray="7 4"/>`;
+  });
   for (const [w, [x, y]] of Object.entries(BADGE)) {
     const lit = P.wires.includes(+w);
     s += `<circle cx="${x}" cy="${y}" r="11" fill="${lit ? '#E879A6' : '#12161F'}" stroke="${lit ? '#E879A6' : '#3A4458'}" stroke-width="1.5"/>` +
@@ -345,11 +375,14 @@ function cpuSvg(P) {
 }
 
 function deeper() {
-  if (!last) return '<p class="lead" style="color:var(--dim)">Run or Step: the instruction just run shows here.</p>';
-  return phases(last).map((P, i) =>
-    `<div class="phase"><h3>Tick ${i + 1}: ${P.name} <span>· ${dis(last.ir)} at ${HEX(last.at)}</span></h3>${cpuSvg(P)}` +
-    `<ul class="wires">${WIRES.map((w, k) => `<li class="${P.wires.includes(k + 1) ? 'on' : ''}"><i>${k + 1}</i>${w}</li>`).join('')}</ul>` +
-    `<p class="say">${P.say}</p></div>`).join('');
+  if (!fetched) return '<p class="lead" style="color:var(--dim)">Run or Step: each clock tick shows here, FETCH on top, EXECUTE below.</p>';
+  const f = fetched, F = phases({ ...f, op: f.ir >> 4, n: f.ir & 15, a: 0, b: 0, m: 0, aAfter: 0, pcAfter: 0 })[0];
+  const E = last && phases(last)[1];
+  const now = phase === 'execute' ? 0 : 1;        // the half the last tick drew
+  const panel = (P, L, i) => P
+    ? `<div class="phase${i === now ? ' now' : ''}"><h3>Tick ${i + 1}: ${P.name} <span>· ${dis(L.ir)} at ${HEX(L.at)}${i !== now ? (i ? ' · the instruction before' : '') : ' · this tick'}</span></h3>${cpuSvg(P)}<p class="say">${P.say}</p></div>`
+    : '';
+  return panel(F, f, 0) + panel(E, last, 1);
 }
 
 function render() {
@@ -358,21 +391,21 @@ function render() {
   $('disp').innerHTML = digitSvg(hi) + digitSvg(lo);
   const st = $('status');
   st.className = 'status' + (halted ? ' halt' : '');
-  st.textContent = halted ? 'halted: HLT. Reset to start over.' : running ? `running, ${$('speed').value} instructions per second` : 'paused: Step runs one instruction';
+  st.textContent = halted ? 'halted: HLT. Reset to start over.' : running ? `running, ${$('speed').value} instructions per second, two ticks each` : 'paused: Step runs one clock tick';
 
   $('red').classList.toggle('lit', !!(b & 1));
   $('green').classList.toggle('lit', !!(b & 2));
 
   $('regs').innerHTML =
-    `<span><b>PC</b>${HEX(pc)}</span><span><b>IR</b>${hex(mem[pc])} <span class="bin">${dis(mem[pc]).padEnd(9)}</span></span>` +
+    `<span><b>PC</b>${HEX(pc)}</span><span><b>IR</b>${fetched ? hex(fetched.ir) : '--'} <span class="bin">${(fetched ? dis(fetched.ir) : '').padEnd(9)}</span></span>` +
     `<span><b>A</b>${hex(a)} <span class="bin">${bin8(a)} ${String(a).padStart(3)}</span></span><span><b>B</b>${b.toString(2).padStart(2, '0')} <span class="bin">${b}</span></span>`;
-  // IR shows what will be fetched next, the cell PC points at.
+  // IR is the register: what FETCH last read. ▶ marks the cell being fetched next, or the one being executed.
 
   let rows = '';
   for (let i = 0; i < 16; i++) {
     const lab = PROG.labels[i] ? PROG.labels[i] + ':' : '';
     const ins = PROG.data.includes(i) ? `data ${hex(mem[i])}` : dis(mem[i]);
-    rows += `<tr class="${i === pc && !halted ? 'pc' : ''}${i === lastWrite ? ' wr' : ''}"><td class="pt">${i === pc && !halted ? '▶' : ''}</td><td class="ad">${HEX(i)}</td><td class="hx">${hex(mem[i])}</td><td class="lb">${lab}</td><td class="in">${ins}</td><td class="cm">${PROG.comments[i] ? '; ' + PROG.comments[i] : ''}</td></tr>`;
+    rows += `<tr class="${i === hl && !halted ? 'pc' : ''}${i === lastWrite ? ' wr' : ''}"><td class="pt">${i === hl && !halted ? (phase === 'execute' ? '▶' : '▷') : ''}</td><td class="ad">${HEX(i)}</td><td class="hx">${hex(mem[i])}</td><td class="lb">${lab}</td><td class="in">${ins}</td><td class="cm">${PROG.comments[i] ? '; ' + PROG.comments[i] : ''}</td></tr>`;
   }
   $('mem').innerHTML = rows;
   drawJumps();
