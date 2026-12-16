@@ -4,6 +4,7 @@
 //   vvp toycpu_tb.vvp +prog=countdown.hex +expect=FFFEFD...0100   (all 256 values)
 //   vvp toycpu_tb.vvp +prog=add.hex +expect=2A
 //   vvp toycpu_tb.vvp +prog=buttons.hex +press=GREEN +at=20 +expect=02
+//   vvp toycpu_tb.vvp +prog=walk.hex +expect=C0FFEEC0DEF00D
 //   vvp toycpu_tb.vvp +prog=countdown.hex +press=RED +at=40 +press2=GREEN +at2=120 +expect=...
 //
 // +expect is every value DSP sends to the display, in hex, two digits each.

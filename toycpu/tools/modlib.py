@@ -579,7 +579,7 @@ RH_COL = ['', GREEN, BLUE, AMB, RED, PINK]
 RH_WHAT = ['', 'RAM and instructions', 'decoding, the controller, the chips', 'gates', 'transistors',
            'the whole loop: an instruction from fetch to execute']
 RABBIT = {
-    **{f'slide/{s}': 1 for s in ('loop', 'state', 'encoding', 'isa', 'program', 'emulator')},
+    **{f'slide/{s}': 1 for s in ('loop', 'state', 'encoding', 'isa', 'program', 'selfmod', 'emulator')},
     'modules/memory': 1, 'emulator': 1,
     **{f'slide/{s}': 2 for s in ('chips', 'datapath', 'control', 'display', 'buttons')},
     **{f'modules/{m}': 2 for m in ('pc', 'ir', 'areg', 'addrmux', 'amux', 'adder', 'zero', 'buttons', 'display', 'clock',

@@ -1,0 +1,22 @@
+// walk.hex - shows a table of bytes one by one: C0 FF EE C0 DE F0 0D, then halts.
+// Self-modifying: there is no "load from the address in A", an operand is fixed in
+// its instruction. So the program adds 1 to its own LDA: 18, 19, 1A ... 1F.
+// 18 LDA [8] + 01 = 19 LDA [9]. The table ends with 00.
+// After a run cell 0 holds 1F: load the program again before running it again.
+@0
+18  // 0: LDA [8]   next: A = a table byte; this instruction changes every round
+77  // 1: JZ  7     00 ends the table: go to 7, where 01 runs as HLT
+80  // 2: DSP       show it
+10  // 3: LDA [0]   A = the instruction at 0, as a number
+27  // 4: ADD [7]   A = A + 1: the same LDA, one address further
+40  // 5: STA [0]   put it back
+60  // 6: JMP 0     run it
+01  // 7: the constant 1; run as an instruction it is HLT
+C0  // 8: the table
+FF  // 9
+EE  // A
+C0  // B
+DE  // C
+F0  // D
+0D  // E
+00  // F: end of the table

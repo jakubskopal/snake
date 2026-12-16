@@ -3,6 +3,7 @@
 //   vvp programmer_tb.vvp +rom=programmer/library.hex +slot=01 +expect=012A
 //   vvp programmer_tb.vvp +rom=... +slot=01 +slot2=07 +expect=012A07      (BOOT again, after it halts)
 //   vvp programmer_tb.vvp +rom=... +slot=02 +press=GREEN +expect=0202
+//   vvp programmer_tb.vvp +rom=... +slot=03 +expect=03C0FFEEC0DEF00D   (walk.hex, which rewrites itself)
 //
 // Both models are chip by chip: board/board_cpu_loader.v (from the wiring list)
 // and programmer/programmer.v. Nobody touches the CPU's switches: its RAM starts

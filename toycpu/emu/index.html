@@ -42,7 +42,8 @@
   .ctl button { font:600 15px var(--mono); padding:10px 18px; border-radius:10px; border:2px solid var(--ink); background:#fff; color:var(--ink); cursor:pointer; }
   .ctl button.primary { background:var(--ink); color:var(--bg); }
   .ctl button:disabled { opacity:.35; cursor:default; }
-  .ctl label { font:14px var(--mono); margin-left:auto; }
+  .ctl label { font:14px var(--mono); }
+  .ctl button + label { margin-left:auto; }
   .ctl select { font:14px var(--mono); padding:6px; border-radius:8px; }
   /* registers and memory */
   .regs { display:flex; gap:8px 18px; font:14px var(--mono); margin-bottom:14px; flex-wrap:wrap; white-space:pre; }
@@ -99,7 +100,7 @@
 </head>
 <body>
 <main>
-  <div class="eyebrow">Toy CPU · countdown.hex · <a id="slides" href="../toycpu/deck/#8">← slides</a></div>
+  <div class="eyebrow">Toy CPU · <span id="file">countdown.hex</span> · <a id="slides" href="../toycpu/deck/#9">← slides</a></div>
   <h1>The emulator, slowed down, with buttons</h1>
 
   <div class="grid">
@@ -112,7 +113,7 @@
         <button class="pb red" id="red" title="Sets bit 0 of b">RED</button>
         <button class="pb green" id="green" title="Sets bit 1 of b">GREEN</button>
       </div>
-      <div class="hint">A press sets its latch in b and the button stays lit until BTN reads and clears it.<br>RED pauses the count, GREEN resumes it.</div>
+      <div class="hint">A press sets its latch in b and the button stays lit until BTN reads and clears it.<br><span id="hint"></span></div>
     </div>
 
     <div class="card">
@@ -133,6 +134,12 @@
     <button class="primary" id="run">Pause</button>
     <button id="step">Step</button>
     <button id="reset">Reset</button>
+    <label>program
+      <select id="prog">
+        <option value="countdown" selected>countdown.hex</option>
+        <option value="walk">walk.hex: rewrites itself</option>
+      </select>
+    </label>
     <label>speed
       <select id="speed">
         <option value="0.5" selected>0.5 instr/s</option>
@@ -156,16 +163,29 @@
 </main>
 
 <script>
-// countdown.hex, with the labels, data cells and comments of the program slide.
+// The programs, with the labels, data cells and comments of their slides.
+// #walk in the URL opens walk.hex.
+const PROGS = {
 // F holds 01, which also runs as HLT.
-const PROG = {
+countdown: {
+  hint: 'RED pauses the count, GREEN resumes it.',
   program: [0x1E,0x80,0x7F,0x3F,0x4E,0x50,0x3F,0x79, 0x60,0x50,0x3F,0x3F,0x70,0x69,0xFF,0x01],
   labels: { 0: 'loop', 9: 'pause' }, data: [0xE, 0xF],
   comments: ['a = count', 'show it', '0? F holds 01: HLT', 'a = a - 1', 'count = a', 'a = buttons', 'RED: 1 - 1 = 0', 'pause',
              'count on', 'a = buttons', '', 'GREEN: 2 - 1 - 1 = 0', 'resume', 'keep waiting', 'count', 'constant 1, run as HLT'],
   about: 'The count lives at {a:E}, because {r:A} is needed for the buttons; {a:F} holds the constant {h:01} for {i:SUB [F]}, since instructions take only addresses. {i:BTN} puts {h:01} in {r:A} for RED, {h:02} for GREEN, {h:03} for both. {i:SUB [F]} once and only RED gives {h:00}, so {i:JZ} {l:pause}; in the pause loop {i:SUB [F]} twice and only GREEN gives {h:00}, so {i:JZ} {l:loop}. {i:JZ F} at the end jumps into the data: {h:01} runs as {i:HLT}.',
+},
+// The LDA at 0 is rewritten every round; 7 holds 01, which also runs as HLT.
+walk: {
+  hint: 'This program does not read the buttons.',
+  program: [0x18,0x77,0x80,0x10,0x27,0x40,0x60,0x01, 0xC0,0xFF,0xEE,0xC0,0xDE,0xF0,0x0D,0x00],
+  labels: { 0: 'next' }, data: [7, 8, 9, 0xA, 0xB, 0xC, 0xD, 0xE, 0xF],
+  comments: ['a = a table byte', '00 ends it: 7 holds HLT', 'show it', 'a = the LDA itself', 'a + 1: next address', 'rewrite line 0',
+             'run it', 'constant 1, run as HLT', 'the table', '', '', '', '', '', '', 'end of the table'],
+  about: 'Watch cell {a:0}. {i:LDA} can only read the address written in it, so to walk through the table the program changes the instruction: {i:LDA [0]} loads it as the number {h:18}, {i:ADD [7]} makes {h:19}, {i:STA [0]} puts it back, and {i:JMP} {l:next} runs it as {i:LDA [9]}. The {h:00} at {a:F} ends the table. Cell {a:0} is then {h:1F}; Reset loads the program again.',
+},
 };
-const program = PROG.program;
+let PROG = PROGS.countdown;
 
 // ---- the CPU: the same state and switch as emu.ts ----
 let mem, pc, a, b, halted, shown, lastWrite, last, fetched, phase, hl, clk, started;   // phase: the tick that comes next
@@ -184,7 +204,7 @@ const HEADER = `<span class="hd">${row('PC', 'IR', 'instruction', 'A hex', 'A bi
 const bin8 = (v) => v.toString(2).padStart(8, '0').replace(/(....)(....)/, '$1 $2');
 
 function reset() {
-  mem = Uint8Array.from(program);
+  mem = Uint8Array.from(PROG.program);
   pc = 0; a = 0; b = 0;
   halted = false; shown = null; lastWrite = -1; last = null; fetched = null; phase = 'fetch'; hl = 0; clk = 1; started = false;
   traceLines = [];
@@ -462,7 +482,18 @@ function render() {
   $('step').disabled = running || halted;
 }
 
-$('about').innerHTML = PROG.about.replace(/\{([ilhar]):([^}]*)\}/g, '<code class="$1">$2</code>');
+function choose(name) {
+  if (!Object.hasOwn(PROGS, name)) name = 'countdown';
+  PROG = PROGS[name];
+  $('prog').value = name;
+  $('file').textContent = name + '.hex';
+  $('hint').textContent = PROG.hint;
+  $('about').innerHTML = PROG.about.replace(/\{([ilhar]):([^}]*)\}/g, '<code class="$1">$2</code>');
+  reset();
+  setRunning(true);
+}
+$('prog').onchange = () => { history.replaceState(null, '', '#' + $('prog').value); choose($('prog').value); };
+addEventListener('hashchange', () => choose(location.hash.slice(1)));
 $('red').onclick = () => { b |= 1; render(); };      // a press sets its latch at once
 $('green').onclick = () => { b |= 2; render(); };
 $('run').onclick = () => setRunning(!running);
@@ -477,8 +508,7 @@ document.addEventListener('keydown', (e) => {
   else if (e.key === 's' && !running) half();
 });
 
-reset();
-setRunning(true);
+choose(location.hash.slice(1));
 </script>
 </body>
 </html>

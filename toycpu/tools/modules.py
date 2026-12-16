@@ -1154,7 +1154,7 @@ def programmer():
     rom = eeprom.image()
     rowsl = [(0x0000, 'splash 00: LDA [3], DSP, HLT, 00'), (0x0010, 'splash 01: shows 01'), (None, '… one per slot, to FF'),
              (0x1000, 'program 00: countdown.hex'), (0x1010, 'program 01: add.hex'), (0x1020, 'program 02: buttons.hex'),
-             (0x1030, 'program 03: empty, HLT at once')]
+             (0x1030, 'program 03: walk.hex'), (0x1040, 'program 04: empty, HLT at once')]
     for k, (ad, what) in enumerate(rowsl):
         y = y1 + 80 + k * 32
         if ad is None:

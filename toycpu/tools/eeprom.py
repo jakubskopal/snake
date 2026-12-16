@@ -16,7 +16,7 @@ import os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-LIBRARY = {0x00: 'countdown.hex', 0x01: 'add.hex', 0x02: 'buttons.hex'}
+LIBRARY = {0x00: 'countdown.hex', 0x01: 'add.hex', 0x02: 'buttons.hex', 0x03: 'walk.hex'}
 SPLASH = [0x13, 0x80, 0x00]      # LDA [3], DSP, HLT; cell 3 holds p
 
 
